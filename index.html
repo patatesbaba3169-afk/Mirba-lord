@@ -1,0 +1,2246 @@
+```html
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sancak Beyi - 3D Ortaçağ Savaş Simülatörü</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --gold: #d4af37;
+            --gold-bright: #f5d061;
+            --iron-dark: #141519;
+            --iron-panel: rgba(20, 22, 28, 0.88);
+            --blue-faction: #2563eb;
+            --red-faction: #dc2626;
+        }
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #0d0e12;
+            font-family: 'Inter', sans-serif;
+            color: #f3f4f6;
+        }
+        .font-medieval {
+            font-family: 'Cinzel', serif;
+        }
+        #game-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            z-index: 1;
+        }
+        .medieval-panel {
+            background: linear-gradient(145deg, rgba(26, 28, 36, 0.94), rgba(14, 15, 20, 0.96));
+            border: 1px solid rgba(212, 175, 55, 0.35);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(10px);
+        }
+        .medieval-btn {
+            background: linear-gradient(180deg, #2c2419 0%, #1b1610 100%);
+            border: 1px solid #8c6d23;
+            color: #f3e5ab;
+            font-family: 'Cinzel', serif;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            transition: all 0.18s ease;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.5), inset 0 1px 0 rgba(245, 208, 97, 0.25);
+        }
+        .medieval-btn:hover {
+            background: linear-gradient(180deg, #463722 0%, #292014 100%);
+            border-color: #f5d061;
+            color: #ffffff;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(212, 175, 55, 0.3);
+        }
+        .medieval-btn:active {
+            transform: translateY(1px);
+        }
+        .medieval-btn-primary {
+            background: linear-gradient(180deg, #8a2323 0%, #521111 100%);
+            border: 1px solid #d4af37;
+            color: #fff8dc;
+        }
+        .medieval-btn-primary:hover {
+            background: linear-gradient(180deg, #a82b2b 0%, #691616 100%);
+            border-color: #ffe07d;
+            box-shadow: 0 6px 24px rgba(220, 38, 38, 0.45);
+        }
+        input[type="range"] {
+            accent-color: #d4af37;
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 16, 20, 0.8);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #7c6222;
+            border-radius: 3px;
+        }
+        @keyframes pulseGold {
+            0%, 100% { box-shadow: 0 0 12px rgba(212, 175, 55, 0.3); }
+            50% { box-shadow: 0 0 24px rgba(212, 175, 55, 0.7); }
+        }
+        .glow-gold {
+            animation: pulseGold 3s infinite;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 3D WebGL Canvas -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- ANA MENÜ (MAIN MENU) -->
+    <div id="main-menu" class="fixed inset-0 z-20 flex flex-col justify-between p-6 md:p-12 pointer-events-none">
+        <!-- Üst Başlık -->
+        <div class="max-w-2xl pointer-events-auto">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-950/70 border border-amber-500/40 text-amber-300 text-xs font-semibold tracking-widest uppercase mb-3">
+                <span>⚔️ 3D Ortaçağ Savaş Simülatörü</span>
+            </div>
+            <h1 class="font-medieval text-4xl sm:text-6xl md:text-7xl font-black tracking-wider text-transparent bg-clip-text bg-gradient-to-b from-amber-200 via-amber-400 to-amber-700 drop-shadow-[0_5px_15px_rgba(0,0,0,0.95)]">
+                SANCAK BEYİ
+            </h1>
+            <p class="font-medieval text-base sm:text-xl text-amber-100/80 tracking-widest mt-1">
+                KILIÇ, KALKAN VE KADER MEYDANI
+            </p>
+        </div>
+
+        <!-- Sol Menü Butonları -->
+        <div class="flex flex-col gap-3.5 w-full max-w-xs sm:max-w-sm pointer-events-auto my-auto">
+            <button onclick="UI.openArmySetup()" class="medieval-btn medieval-btn-primary py-4 px-6 rounded-lg text-lg sm:text-xl text-left flex items-center justify-between glow-gold">
+                <span>⚔️ SAVAŞA BAŞLA</span>
+                <span class="text-amber-300 text-sm">➔</span>
+            </button>
+            <button onclick="UI.quickSkirmish()" class="medieval-btn py-3.5 px-6 rounded-lg text-base sm:text-lg text-left flex items-center justify-between">
+                <span>⚡ HIZLI MEYDAN SAVAŞI</span>
+                <span class="text-amber-400/70 text-xs">Anında Başla</span>
+            </button>
+            <button onclick="UI.openModal('settings-modal')" class="medieval-btn py-3.5 px-6 rounded-lg text-base sm:text-lg text-left flex items-center justify-between">
+                <span>⚙️ AYARLAR</span>
+                <span class="text-amber-400/70 text-xs">Grafik & Ses</span>
+            </button>
+            <button onclick="UI.openModal('guide-modal')" class="medieval-btn py-3.5 px-6 rounded-lg text-base sm:text-lg text-left flex items-center justify-between">
+                <span>📜 KONTROLLER & REHBER</span>
+                <span class="text-amber-400/70 text-xs">Nasıl Oynanır?</span>
+            </button>
+        </div>
+
+        <!-- Alt Bilgi -->
+        <div class="flex flex-wrap items-center justify-between text-xs text-gray-400 bg-black/50 backdrop-blur-md px-4 py-2.5 rounded-lg border border-white/10 pointer-events-auto">
+            <div>7 Benzersiz 3D Savaşçı Sınıfı • Süvari & Menzilli Fizikleri • Canlı Asker Kontrolü & İzleyici Modu</div>
+            <div class="text-amber-400/80 font-medium">Bannerlord Tarzı 3D Motor</div>
+        </div>
+    </div>
+
+    <!-- ORDU DÜZENİ & SAVAŞ KURULUM EKRANI -->
+    <div id="army-setup-modal" class="hidden fixed inset-0 z-30 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6">
+        <div class="medieval-panel w-full max-w-5xl max-h-[92vh] rounded-xl flex flex-col overflow-hidden">
+            <!-- Başlık -->
+            <div class="p-4 sm:p-6 border-b border-amber-500/30 flex items-center justify-between bg-black/40">
+                <div>
+                    <h2 class="font-medieval text-2xl sm:text-3xl font-bold text-amber-400">ORDU DÜZENİ VE SAVAŞ ALANI</h2>
+                    <p class="text-xs sm:text-sm text-gray-300">İki ordunun birlik çeşitliliğini belirle, haritayı seç ve savaşa komuta et.</p>
+                </div>
+                <button onclick="UI.closeModal('army-setup-modal')" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-gray-200 text-sm font-semibold">✕ Kapat</button>
+            </div>
+
+            <!-- İçerik -->
+            <div class="p-4 sm:p-6 overflow-y-auto space-y-6 flex-1">
+                <!-- Harita ve Başlangıç Modu Seçimi -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 bg-black/40 p-4 rounded-xl border border-white/10">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-amber-400 mb-1.5">🗺️ Savaş Haritası</label>
+                        <select id="map-select" class="w-full bg-gray-900 border border-amber-500/40 rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none">
+                            <option value="plains">Açık Çayır Ovası (Süvari Dostu)</option>
+                            <option value="valley">Sisli Vadi Geçidi (Taktik Tepeler)</option>
+                            <option value="fortress">Kuşatma Surları Önü (Barikatlı)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-amber-400 mb-1.5">🎮 Başlangıç Rolün</label>
+                        <select id="start-role-select" class="w-full bg-gray-900 border border-amber-500/40 rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none">
+                            <option value="control">Komutan / Asker Kontrolü (3. Şahıs Savaş)</option>
+                            <option value="spectator">Sadece Savaşı İzle (Serbest Kamera)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-amber-400 mb-1.5">⚡ Hazır Ordu Şablonları</label>
+                        <div class="flex gap-2">
+                            <button onclick="UI.applyPreset('balanced')" class="flex-1 bg-amber-900/50 hover:bg-amber-800/70 border border-amber-500/40 rounded-lg py-2 text-xs font-semibold">Dengeli</button>
+                            <button onclick="UI.applyPreset('cavalry')" class="flex-1 bg-amber-900/50 hover:bg-amber-800/70 border border-amber-500/40 rounded-lg py-2 text-xs font-semibold">Süvari Akını</button>
+                            <button onclick="UI.applyPreset('massive')" class="flex-1 bg-amber-900/50 hover:bg-amber-800/70 border border-amber-500/40 rounded-lg py-2 text-xs font-semibold">Büyük Meydan</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- İki Ordu Karşılaştırması -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Mavi Krallık -->
+                    <div class="bg-blue-950/25 border border-blue-500/40 rounded-xl p-4">
+                        <div class="flex items-center justify-between pb-3 mb-3 border-b border-blue-500/30">
+                            <div class="flex items-center gap-2.5">
+                                <span class="w-4 h-4 rounded-sm bg-blue-500 inline-block shadow-[0_0_10px_#3b82f6]"></span>
+                                <h3 class="font-medieval text-lg font-bold text-blue-300">KUZEY İTTİFAKI (MAVİ)</h3>
+                            </div>
+                            <span id="blue-total-badge" class="px-2.5 py-1 rounded bg-blue-600/30 border border-blue-400/40 text-xs font-bold text-blue-200">Toplam: 35 Asker</span>
+                        </div>
+                        <div id="blue-troop-sliders" class="space-y-2.5"></div>
+                    </div>
+
+                    <!-- Kırmızı Krallık -->
+                    <div class="bg-red-950/25 border border-red-500/40 rounded-xl p-4">
+                        <div class="flex items-center justify-between pb-3 mb-3 border-b border-red-500/30">
+                            <div class="flex items-center gap-2.5">
+                                <span class="w-4 h-4 rounded-sm bg-red-600 inline-block shadow-[0_0_10px_#ef4444]"></span>
+                                <h3 class="font-medieval text-lg font-bold text-red-300">GÜNEY İMPARATORLUĞU (KIRMIZI)</h3>
+                            </div>
+                            <span id="red-total-badge" class="px-2.5 py-1 rounded bg-red-600/30 border border-red-400/40 text-xs font-bold text-red-200">Toplam: 35 Asker</span>
+                        </div>
+                        <div id="red-troop-sliders" class="space-y-2.5"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Alt Başlat Çubuğu -->
+            <div class="p-4 sm:p-5 border-t border-amber-500/30 bg-black/60 flex flex-wrap items-center justify-between gap-4">
+                <div class="text-xs text-gray-300">
+                    💡 İpucu: Savaş sırasında <span class="text-amber-400 font-bold">herhangi bir askerin üzerine tıklayarak</span> veya <span class="text-amber-400 font-bold">[V]</span> tuşuna basarak o askerin bedenine geçebilirsin!
+                </div>
+                <button onclick="Game.startCustomBattle()" class="medieval-btn medieval-btn-primary px-8 py-3.5 rounded-lg text-base sm:text-lg font-bold">
+                    ⚔️ ORDULARI MEYDANA SÜR
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- AYARLAR MODALI -->
+    <div id="settings-modal" class="hidden fixed inset-0 z-30 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="medieval-panel w-full max-w-lg rounded-xl overflow-hidden">
+            <div class="p-5 border-b border-amber-500/30 flex items-center justify-between">
+                <h2 class="font-medieval text-2xl font-bold text-amber-400">⚙️ OYUN AYARLARI</h2>
+                <button onclick="UI.closeModal('settings-modal')" class="px-3 py-1 rounded bg-white/10 hover:bg-white/20 text-sm">✕</button>
+            </div>
+            <div class="p-5 space-y-5">
+                <div>
+                    <label class="block text-sm font-semibold text-amber-200 mb-1.5">Grafik Kalitesi (Gölgeler & Detaylar)</label>
+                    <select id="setting-graphics" onchange="Settings.update()" class="w-full bg-gray-900 border border-amber-500/40 rounded-lg px-3 py-2.5 text-sm">
+                        <option value="low">Düşük (Yüksek FPS - Gölgeler Kapalı)</option>
+                        <option value="medium">Orta (Dengeli Performans)</option>
+                        <option value="high" selected>Yüksek (Dinamik Gölgeler & Parçacıklar)</option>
+                        <option value="ultra">Ultra (Maksimum Keskinlik & Atmosfer)</option>
+                    </select>
+                </div>
+                <div>
+                    <div class="flex justify-between text-sm mb-1">
+                        <span class="font-semibold text-amber-200">Kamera & Fare Hassasiyeti</span>
+                        <span id="sens-val" class="text-amber-400 font-bold">1.0x</span>
+                    </div>
+                    <input id="setting-sensitivity" type="range" min="0.3" max="2.5" step="0.1" value="1.0" oninput="Settings.update()" class="w-full">
+                </div>
+                <div class="flex items-center justify-between bg-black/40 p-3 rounded-lg border border-white/10">
+                    <div>
+                        <div class="text-sm font-semibold text-amber-200">Savaş Ses Efektleri (Kılıç, Yay, Borazan)</div>
+                        <div class="text-xs text-gray-400">Web Audio sentezlenmiş gerçekçi savaş sesleri</div>
+                    </div>
+                    <input id="setting-sound" type="checkbox" checked onchange="Settings.update()" class="w-5 h-5 accent-amber-500">
+                </div>
+                <div class="flex items-center justify-between bg-black/40 p-3 rounded-lg border border-white/10">
+                    <div>
+                        <div class="text-sm font-semibold text-amber-200">Asker Üstü Can & Sancak İkonları</div>
+                        <div class="text-xs text-gray-400">Savaş alanında birlik sınıflarını ve canlarını göster</div>
+                    </div>
+                    <input id="setting-markers" type="checkbox" checked onchange="Settings.update()" class="w-5 h-5 accent-amber-500">
+                </div>
+            </div>
+            <div class="p-4 border-t border-amber-500/30 bg-black/50 flex justify-end">
+                <button onclick="UI.closeModal('settings-modal')" class="medieval-btn px-6 py-2 rounded-lg text-sm">KAYDET VE KAPAT</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- REHBER & KONTROLLER MODALI -->
+    <div id="guide-modal" class="hidden fixed inset-0 z-30 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="medieval-panel w-full max-w-2xl max-h-[90vh] rounded-xl flex flex-col overflow-hidden">
+            <div class="p-5 border-b border-amber-500/30 flex items-center justify-between">
+                <h2 class="font-medieval text-2xl font-bold text-amber-400">📜 KONTROLLER VE SAVAŞ REHBERİ</h2>
+                <button onclick="UI.closeModal('guide-modal')" class="px-3 py-1 rounded bg-white/10 hover:bg-white/20 text-sm">✕</button>
+            </div>
+            <div class="p-5 overflow-y-auto space-y-4 text-sm text-gray-200">
+                <div class="bg-amber-950/30 border border-amber-500/30 p-3.5 rounded-lg">
+                    <h3 class="font-medieval font-bold text-amber-400 mb-1">⚔️ 1. Asker Seçme ve Kontrol Etme (3. Şahıs Aksiyon)</h3>
+                    <p class="text-gray-300 text-xs leading-relaxed">Savaş sırasında <b>herhangi bir askerin üzerine sol tıklayarak</b> veya <kbd class="px-1.5 py-0.5 bg-black rounded border border-gray-600">V</kbd> tuşuna basarak o askerin kontrolünü devralabilirsin. Kontrol ettiğin asker ölürse otomatik olarak yakındaki başka bir müttefik askere geçebilir veya izleyici moduna dönebilirsin.</p>
+                    <ul class="mt-2 grid grid-cols-2 gap-1.5 text-xs text-amber-100">
+                        <li>• <b>W A S D:</b> Hareket Et / Atı Sür</li>
+                        <li>• <b>Fare Hareketi:</b> Kamerayı Çevir & Nişan Al</li>
+                        <li>• <b>Sol Tık / F:</b> Kılıç Savur / Yay Ger & Bırak</li>
+                        <li>• <b>Sağ Tık / Q:</b> Kalkanla Blokla / Silah Savunması</li>
+                        <li>• <b>Shift:</b> Koş / Atı Dörtnala Kaldır</li>
+                        <li>• <b>Boşluk (Space):</b> Zıpla / Atı Şahlandır</li>
+                    </ul>
+                </div>
+
+                <div class="bg-blue-950/30 border border-blue-500/30 p-3.5 rounded-lg">
+                    <h3 class="font-medieval font-bold text-blue-300 mb-1">👁️ 2. İzleyici Modu (Serbest Kamera)</h3>
+                    <p class="text-gray-300 text-xs leading-relaxed">İstediğin an <kbd class="px-1.5 py-0.5 bg-black rounded border border-gray-600">C</kbd> tuşuna veya üstteki <b>"İzleyici Modu"</b> butonuna basarak serbest kameraya geçebilirsin. Sağ tık basılı tutarak etrafa bakabilir, <b>W A S D</b> ile uçabilir, <b>E / Q</b> ile yükselip alçalabilirsin.</p>
+                </div>
+
+                <div class="bg-red-950/30 border border-red-500/30 p-3.5 rounded-lg">
+                    <h3 class="font-medieval font-bold text-red-300 mb-1">📯 3. Orduya Taktik Emir Verme</h3>
+                    <p class="text-gray-300 text-xs leading-relaxed">Savaş alanında orduna anlık emirler verebilirsin:</p>
+                    <div class="grid grid-cols-3 gap-2 mt-2 text-xs">
+                        <div class="bg-black/40 p-2 rounded border border-white/10"><b>[F1]</b> Hücum Et!</div>
+                        <div class="bg-black/40 p-2 rounded border border-white/10"><b>[F2]</b> Beni Takip Et</div>
+                        <div class="bg-black/40 p-2 rounded border border-white/10"><b>[F3]</b> Mevzi Al / Kalkan Duvarı</div>
+                    </div>
+                </div>
+            </div>
+            <div class="p-4 border-t border-amber-500/30 bg-black/50 flex justify-end">
+                <button onclick="UI.closeModal('guide-modal')" class="medieval-btn px-6 py-2 rounded-lg text-sm">ANLAŞILDI</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SAVAŞ İÇİ HUD (BATTLE HUD) -->
+    <div id="battle-hud" class="hidden fixed inset-0 z-10 pointer-events-none flex flex-col justify-between p-3 sm:p-5">
+        <!-- Üst Bar: Güç Dengesi + Kontroller -->
+        <div class="flex flex-col items-center w-full gap-2">
+            <div class="w-full max-w-4xl flex items-center justify-between gap-2 pointer-events-auto">
+                <!-- Sol Kontrol Butonları -->
+                <div class="flex items-center gap-1.5">
+                    <button onclick="Game.returnToMenu()" class="px-3 py-1.5 rounded-lg bg-black/75 hover:bg-red-950/90 border border-amber-500/40 text-xs font-semibold text-amber-200 backdrop-blur-md">
+                        ☰ Menü
+                    </button>
+                    <button onclick="UI.openModal('settings-modal')" class="px-2.5 py-1.5 rounded-lg bg-black/75 hover:bg-white/15 border border-white/15 text-xs text-gray-200 backdrop-blur-md">
+                        ⚙️
+                    </button>
+                </div>
+
+                <!-- Bannerlord Tarzı Güç Dengesi Çubuğu -->
+                <div class="flex-1 max-w-xl bg-black/80 border border-amber-500/40 rounded-lg p-2 backdrop-blur-md shadow-xl">
+                    <div class="flex justify-between items-center text-xs font-bold mb-1 px-1">
+                        <span class="text-blue-400 flex items-center gap-1.5">
+                            <span>🛡️ KUZEY</span>
+                            <span id="hud-blue-count" class="bg-blue-950 px-1.5 py-0.5 rounded text-blue-200">0</span>
+                        </span>
+                        <span id="hud-battle-timer" class="font-medieval text-amber-400 text-xs tracking-wider">00:00</span>
+                        <span class="text-red-400 flex items-center gap-1.5">
+                            <span id="hud-red-count" class="bg-red-950 px-1.5 py-0.5 rounded text-red-200">0</span>
+                            <span>GÜNEY ⚔️</span>
+                        </span>
+                    </div>
+                    <div class="w-full h-3 bg-gray-900 rounded-full overflow-hidden flex border border-white/15">
+                        <div id="hud-balance-blue" class="h-full bg-gradient-to-r from-blue-700 to-blue-500 transition-all duration-300" style="width: 50%"></div>
+                        <div id="hud-balance-red" class="h-full bg-gradient-to-l from-red-700 to-red-500 transition-all duration-300" style="width: 50%"></div>
+                    </div>
+                </div>
+
+                <!-- Sağ Kamera / Mod Değiştirme -->
+                <div class="flex items-center gap-1.5">
+                    <button id="btn-toggle-mode" onclick="Game.toggleControlMode()" class="px-3 py-1.5 rounded-lg bg-amber-900/85 hover:bg-amber-800 border border-amber-400/60 text-xs font-bold text-amber-100 backdrop-blur-md shadow-lg">
+                        👁️ İzleyici Modu [C]
+                    </button>
+                    <button onclick="Game.possessNextUnit()" title="Sıradaki Askere Geç [V]" class="px-2.5 py-1.5 rounded-lg bg-black/75 hover:bg-white/15 border border-amber-500/40 text-xs font-bold text-amber-300 backdrop-blur-md">
+                        🔄 [V]
+                    </button>
+                </div>
+            </div>
+
+            <!-- Taktik Emir Çubuğu -->
+            <div class="flex flex-wrap items-center justify-center gap-1.5 pointer-events-auto">
+                <button onclick="Game.issueOrder('charge')" id="order-charge" class="px-3 py-1 rounded bg-amber-600/90 border border-amber-300 text-white text-xs font-bold shadow">
+                    [F1] ⚔️ Hücum Et!
+                </button>
+                <button onclick="Game.issueOrder('follow')" id="order-follow" class="px-3 py-1 rounded bg-black/70 hover:bg-black/90 border border-white/20 text-gray-200 text-xs font-semibold">
+                    [F2] 🚩 Beni Takip Et
+                </button>
+                <button onclick="Game.issueOrder('hold')" id="order-hold" class="px-3 py-1 rounded bg-black/70 hover:bg-black/90 border border-white/20 text-gray-200 text-xs font-semibold">
+                    [F3] 🛡️ Mevzi Al
+                </button>
+                <button onclick="Game.toggleSlowMo()" id="btn-slowmo" class="px-3 py-1 rounded bg-black/70 hover:bg-black/90 border border-white/20 text-amber-300 text-xs font-semibold">
+                    ⏳ Ağır Çekim [T]
+                </button>
+            </div>
+        </div>
+
+        <!-- Orta Nişangah (Crosshair - Kontrol Modunda Görünür) -->
+        <div id="crosshair" class="hidden fixed inset-0 flex items-center justify-center pointer-events-none">
+            <div class="relative flex items-center justify-center">
+                <div id="crosshair-ring" class="w-7 h-7 rounded-full border-2 border-amber-300/75 transition-all duration-75 flex items-center justify-center">
+                    <div class="w-1.5 h-1.5 rounded-full bg-amber-300"></div>
+                </div>
+                <div id="block-indicator" class="hidden absolute -bottom-6 text-[10px] font-bold uppercase tracking-wider bg-blue-900/90 text-blue-200 px-2 py-0.5 rounded border border-blue-400">
+                    🛡️ BLOK AKTİF
+                </div>
+            </div>
+        </div>
+
+        <!-- Sağ Üst Ölüm Akışı (Kill Feed) -->
+        <div id="kill-feed" class="fixed top-24 right-4 w-64 sm:w-72 space-y-1 pointer-events-none flex flex-col items-end"></div>
+
+        <!-- Alt Bilgi Paneli: Kontrol Edilen Asker Kartı veya İzleyici Rehberi -->
+        <div class="flex flex-col sm:flex-row items-end sm:items-end justify-between gap-3 w-full">
+            <!-- Sol Alt: Seçili / Kontrol Edilen Birim Paneli -->
+            <div id="controlled-unit-panel" class="hidden medieval-panel rounded-xl p-3.5 w-full sm:w-80 pointer-events-auto">
+                <div class="flex items-center justify-between mb-2">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span id="unit-faction-dot" class="w-3 h-3 rounded-full bg-blue-500"></span>
+                            <h4 id="unit-name" class="font-medieval font-bold text-base text-amber-300">Ağır Süvari</h4>
+                        </div>
+                        <p id="unit-subinfo" class="text-[11px] text-gray-400">Kuzey İttifakı • Leş: 0</p>
+                    </div>
+                    <span id="unit-weapon-badge" class="px-2 py-1 rounded bg-amber-950/80 border border-amber-500/40 text-[11px] text-amber-200 font-semibold">
+                        Kargı & Kalkan
+                    </span>
+                </div>
+                <!-- Can Barı -->
+                <div class="space-y-1.5">
+                    <div>
+                        <div class="flex justify-between text-[11px] mb-0.5">
+                            <span class="text-gray-300 font-semibold">Can Puanı</span>
+                            <span id="unit-hp-text" class="text-emerald-400 font-bold">150 / 150</span>
+                        </div>
+                        <div class="w-full h-2.5 bg-gray-900 rounded-full overflow-hidden border border-white/10">
+                            <div id="unit-hp-bar" class="h-full bg-gradient-to-r from-emerald-600 to-emerald-400 transition-all duration-150" style="width: 100%"></div>
+                        </div>
+                    </div>
+                    <!-- At Canı (Varsa) -->
+                    <div id="mount-hp-container" class="hidden">
+                        <div class="flex justify-between text-[11px] mb-0.5">
+                            <span class="text-amber-300 font-semibold">🐎 Savaş Atı</span>
+                            <span id="mount-hp-text" class="text-amber-400 font-bold">180 / 180</span>
+                        </div>
+                        <div class="w-full h-2 bg-gray-900 rounded-full overflow-hidden border border-white/10">
+                            <div id="mount-hp-bar" class="h-full bg-gradient-to-r from-amber-600 to-amber-400 transition-all duration-150" style="width: 100%"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-2.5 pt-2 border-t border-white/10 flex justify-between text-[10px] text-gray-300">
+                    <span><b>[Sol Tık]</b> Saldır / Ateş Et</span>
+                    <span><b>[Sağ Tık]</b> Blokla</span>
+                    <span><b>[V]</b> Asker Değiş</span>
+                </div>
+            </div>
+
+            <!-- İzleyici Modu Alt İpucu -->
+            <div id="spectator-hint-panel" class="bg-black/75 border border-amber-500/30 rounded-xl px-4 py-2.5 backdrop-blur-md text-xs text-gray-200 pointer-events-auto">
+                <span class="text-amber-400 font-bold">👁️ İZLEYİCİ MODU:</span> Kamerayı hareket ettirmek için <b>W A S D + Sağ Tık Sürükle</b> • Herhangi bir askeri kontrol etmek için <b>üzerine tıkla</b>!
+            </div>
+
+            <!-- Sağ Alt: Mobil / Hızlı Aksiyon Butonları (Dokunmatik & Fare Desteği) -->
+            <div id="action-buttons-panel" class="hidden flex items-center gap-2 pointer-events-auto">
+                <button onmousedown="Game.triggerPlayerBlock(true)" onmouseup="Game.triggerPlayerBlock(false)" ontouchstart="Game.triggerPlayerBlock(true)" ontouchend="Game.triggerPlayerBlock(false)" class="px-4 py-3 rounded-xl bg-blue-900/85 active:bg-blue-700 border border-blue-400 text-xs font-bold text-white shadow-lg">
+                    🛡️ BLOK
+                </button>
+                <button onmousedown="Game.triggerPlayerAttackStart()" onmouseup="Game.triggerPlayerAttackRelease()" ontouchstart="Game.triggerPlayerAttackStart()" ontouchend="Game.triggerPlayerAttackRelease()" class="px-5 py-3 rounded-xl bg-red-800/90 active:bg-red-600 border border-amber-400 text-xs font-bold text-amber-100 shadow-lg">
+                    ⚔️ SALDIR
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SAVAŞ SONU EKRANI (VICTORY / DEFEAT OVERLAY) -->
+    <div id="battle-end-modal" class="hidden fixed inset-0 z-30 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="medieval-panel w-full max-w-lg rounded-2xl p-6 sm:p-8 text-center space-y-5">
+            <div id="end-banner-icon" class="text-5xl">🏆</div>
+            <h2 id="end-title" class="font-medieval text-3xl sm:text-4xl font-black text-amber-400 tracking-wide">ZAFER KAZANILDI!</h2>
+            <p id="end-subtitle" class="text-sm text-gray-300">Kuzey İttifakı savaş meydanına hakim oldu.</p>
+
+            <div class="grid grid-cols-2 gap-3 bg-black/50 p-4 rounded-xl border border-white/10 text-xs">
+                <div class="p-2.5 rounded bg-blue-950/40 border border-blue-500/30">
+                    <div class="text-blue-400 font-bold mb-1">KUZEY İTTİFAKI</div>
+                    <div id="end-blue-stats" class="text-gray-200">Hayatta: 18 • Leş: 35</div>
+                </div>
+                <div class="p-2.5 rounded bg-red-950/40 border border-red-500/30">
+                    <div class="text-red-400 font-bold mb-1">GÜNEY İMPARATORLUĞU</div>
+                    <div id="end-red-stats" class="text-gray-200">Hayatta: 0 • Leş: 17</div>
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-3 justify-center pt-2">
+                <button onclick="Game.restartSameBattle()" class="medieval-btn medieval-btn-primary px-6 py-3 rounded-lg text-sm font-bold">
+                    🔄 SAVAŞI TEKRARLA
+                </button>
+                <button onclick="Game.returnToMenu()" class="medieval-btn px-6 py-3 rounded-lg text-sm font-bold">
+                    🏰 ANA MENÜYE DÖN
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hızlı Bildirim Toast -->
+    <div id="toast-box" class="fixed top-20 left-1/2 -translate-x-1/2 z-40 pointer-events-none transition-all duration-300 opacity-0 -translate-y-3">
+        <div id="toast-text" class="px-5 py-2 rounded-full bg-amber-950/95 border border-amber-400 text-amber-200 font-medieval text-xs sm:text-sm font-bold shadow-2xl">
+            Hücum Emri Verildi!
+        </div>
+    </div>
+
+<script>
+/**
+ * ============================================================================
+ * SANCAK BEYİ - 3D ORTAÇAĞ SAVAŞ SİMÜLATÖRÜ
+ * Tek Dosya HTML + Three.js + Prosedürel 3D Savaşçı Modelleri + Web Audio
+ * ============================================================================
+ */
+
+// 1. SAVAŞÇI SINIF TANIMLARI (7 BENZERSİZ SINIF)
+const TROOP_TYPES = {
+    infantry: {
+        id: 'infantry',
+        name: 'Ağır Piyade',
+        weaponLabel: 'Kılıç & Kalkan',
+        hp: 150,
+        damage: 28,
+        armor: 14,
+        speed: 5.8,
+        range: 2.3,
+        attackCooldown: 1.05,
+        hasShield: true,
+        isRanged: false,
+        isMounted: false,
+        defaultBlue: 10,
+        defaultRed: 10,
+        desc: 'Kalkan duvarı ve yakın dövüş ustası'
+    },
+    spearman: {
+        id: 'spearman',
+        name: 'Kargılı Mızrakçı',
+        weaponLabel: 'Uzun Kargı & Kalkan',
+        hp: 140,
+        damage: 26,
+        armor: 12,
+        speed: 5.6,
+        range: 3.4,
+        attackCooldown: 1.15,
+        hasShield: true,
+        isRanged: false,
+        isMounted: false,
+        antiCavalry: 2.2, // Süvarilere 2.2x hasar
+        defaultBlue: 7,
+        defaultRed: 7,
+        desc: 'Süvari hücumlarını durduran uzun mızrak'
+    },
+    berserker: {
+        id: 'berserker',
+        name: 'Çift Elli Baltacı',
+        weaponLabel: 'Dev Savaş Baltası',
+        hp: 165,
+        damage: 48,
+        armor: 8,
+        speed: 6.5,
+        range: 2.7,
+        attackCooldown: 1.25,
+        hasShield: false,
+        isRanged: false,
+        isMounted: false,
+        cleave: true,
+        defaultBlue: 5,
+        defaultRed: 5,
+        desc: 'Zırh yaran ölümcül çift elli balta'
+    },
+    archer: {
+        id: 'archer',
+        name: 'Kuzey Uzun Yaycısı',
+        weaponLabel: 'Uzun Yay & Sadak',
+        hp: 105,
+        damage: 32,
+        armor: 5,
+        speed: 6.1,
+        range: 46,
+        attackCooldown: 2.1,
+        hasShield: false,
+        isRanged: true,
+        projectileType: 'arrow',
+        isMounted: false,
+        defaultBlue: 7,
+        defaultRed: 7,
+        desc: 'Uzak mesafeden seri ok yağmuru'
+    },
+    crossbowman: {
+        id: 'crossbowman',
+        name: 'Ağır Arbaletçi',
+        weaponLabel: 'Tatar Yayı & Pavise',
+        hp: 125,
+        damage: 46,
+        armor: 11,
+        speed: 5.1,
+        range: 42,
+        attackCooldown: 3.1,
+        hasShield: false,
+        isRanged: true,
+        projectileType: 'bolt',
+        isMounted: false,
+        defaultBlue: 4,
+        defaultRed: 4,
+        desc: 'Yüksek zırh delici ağır tatar yayı'
+    },
+    heavyCavalry: {
+        id: 'heavyCavalry',
+        name: 'Zırhlı Şövalye',
+        weaponLabel: 'Süvari Kargısı & Savaş Atı',
+        hp: 170,
+        mountHp: 190,
+        damage: 38,
+        armor: 18,
+        speed: 11.2,
+        range: 3.1,
+        attackCooldown: 1.15,
+        hasShield: true,
+        isRanged: false,
+        isMounted: true,
+        defaultBlue: 4,
+        defaultRed: 4,
+        desc: 'Ağır zırhlı at üstünde ezici hücum'
+    },
+    horseArcher: {
+        id: 'horseArcher',
+        name: 'Bozkır Atlı Okçusu',
+        weaponLabel: 'Kompozit Yay & Küheylan',
+        hp: 120,
+        mountHp: 145,
+        damage: 29,
+        armor: 7,
+        speed: 12.4,
+        range: 36,
+        attackCooldown: 2.0,
+        hasShield: false,
+        isRanged: true,
+        projectileType: 'arrow',
+        isMounted: true,
+        defaultBlue: 3,
+        defaultRed: 3,
+        desc: 'Dörtnala ok atan çevik bozkır akıncısı'
+    }
+};
+
+// 2. PROSEDÜREL SES MOTORU (WEB AUDIO API - HARİCİ DOSYA GEREKTİRMEZ)
+const SoundFX = {
+    ctx: null,
+    enabled: true,
+    init() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    },
+    playSwordClash() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(900 + Math.random() * 500, now);
+        osc.frequency.exponentialRampToValueAtTime(180, now + 0.14);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.15);
+    },
+    playShieldBlock() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(240, now);
+        osc.frequency.exponentialRampToValueAtTime(75, now + 0.18);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.18);
+    },
+    playBowShoot() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(360, now);
+        osc.frequency.exponentialRampToValueAtTime(95, now + 0.12);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.12);
+    },
+    playWarHorn() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const osc2 = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc2.type = 'triangle';
+        osc.frequency.setValueAtTime(110, now);
+        osc.frequency.linearRampToValueAtTime(146.8, now + 0.35);
+        osc2.frequency.setValueAtTime(110.5, now);
+        osc2.frequency.linearRampToValueAtTime(147.5, now + 0.35);
+        gain.gain.setValueAtTime(0.01, now);
+        gain.gain.linearRampToValueAtTime(0.15, now + 0.25);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 1.3);
+        osc.connect(gain);
+        osc2.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc2.start(now);
+        osc.stop(now + 1.35);
+        osc2.stop(now + 1.35);
+    }
+};
+
+// 3. AYARLAR VE ARAYÜZ YÖNETİMİ
+const Settings = {
+    graphics: 'high',
+    sensitivity: 1.0,
+    sound: true,
+    markers: true,
+    update() {
+        this.graphics = document.getElementById('setting-graphics').value;
+        this.sensitivity = parseFloat(document.getElementById('setting-sensitivity').value);
+        this.sound = document.getElementById('setting-sound').checked;
+        this.markers = document.getElementById('setting-markers').checked;
+        document.getElementById('sens-val').textContent = this.sensitivity.toFixed(1) + 'x';
+        SoundFX.enabled = this.sound;
+        if (Game.renderer) {
+            Game.applyGraphicsSettings();
+        }
+    }
+};
+
+const UI = {
+    armyCounts: {
+        blue: {},
+        red: {}
+    },
+    initArmySliders() {
+        const blueContainer = document.getElementById('blue-troop-sliders');
+        const redContainer = document.getElementById('red-troop-sliders');
+        blueContainer.innerHTML = '';
+        redContainer.innerHTML = '';
+
+        Object.values(TROOP_TYPES).forEach(t => {
+            this.armyCounts.blue[t.id] = t.defaultBlue;
+            this.armyCounts.red[t.id] = t.defaultRed;
+
+            blueContainer.appendChild(this.createTroopRow('blue', t, t.defaultBlue));
+            redContainer.appendChild(this.createTroopRow('red', t, t.defaultRed));
+        });
+        this.updateTotals();
+    },
+    createTroopRow(faction, troop, initialVal) {
+        const div = document.createElement('div');
+        div.className = 'flex items-center justify-between gap-2 bg-black/45 px-3 py-2 rounded-lg border border-white/10';
+        div.innerHTML = `
+            <div class="min-w-0 flex-1">
+                <div class="text-xs sm:text-sm font-bold text-gray-100 truncate">${troop.name}</div>
+                <div class="text-[10px] text-gray-400 truncate">${troop.weaponLabel}</div>
+            </div>
+            <div class="flex items-center gap-2">
+                <input type="range" id="slider-${faction}-${troop.id}" min="0" max="25" value="${initialVal}"
+                    oninput="UI.onSliderChange('${faction}', '${troop.id}', this.value)"
+                    class="w-20 sm:w-28 cursor-pointer">
+                <span id="val-${faction}-${troop.id}" class="w-6 text-right text-xs font-bold text-amber-300">${initialVal}</span>
+            </div>
+        `;
+        return div;
+    },
+    onSliderChange(faction, troopId, val) {
+        const num = parseInt(val, 10);
+        this.armyCounts[faction][troopId] = num;
+        document.getElementById(`val-${faction}-${troopId}`).textContent = num;
+        this.updateTotals();
+    },
+    updateTotals() {
+        const blueTotal = Object.values(this.armyCounts.blue).reduce((a, b) => a + b, 0);
+        const redTotal = Object.values(this.armyCounts.red).reduce((a, b) => a + b, 0);
+        document.getElementById('blue-total-badge').textContent = `Toplam: ${blueTotal} Asker`;
+        document.getElementById('red-total-badge').textContent = `Toplam: ${redTotal} Asker`;
+    },
+    applyPreset(type) {
+        const presets = {
+            balanced: { infantry: 10, spearman: 7, berserker: 5, archer: 7, crossbowman: 4, heavyCavalry: 4, horseArcher: 3 },
+            cavalry: { infantry: 4, spearman: 4, berserker: 3, archer: 3, crossbowman: 2, heavyCavalry: 12, horseArcher: 10 },
+            massive: { infantry: 16, spearman: 12, berserker: 8, archer: 12, crossbowman: 8, heavyCavalry: 8, horseArcher: 6 }
+        };
+        const p = presets[type];
+        ['blue', 'red'].forEach(faction => {
+            Object.keys(p).forEach(id => {
+                this.armyCounts[faction][id] = p[id];
+                const slider = document.getElementById(`slider-${faction}-${id}`);
+                const label = document.getElementById(`val-${faction}-${id}`);
+                if (slider) slider.value = p[id];
+                if (label) label.textContent = p[id];
+            });
+        });
+        this.updateTotals();
+    },
+    openArmySetup() {
+        this.openModal('army-setup-modal');
+    },
+    quickSkirmish() {
+        this.applyPreset('balanced');
+        document.getElementById('map-select').value = 'plains';
+        document.getElementById('start-role-select').value = 'control';
+        Game.startCustomBattle();
+    },
+    openModal(id) {
+        document.getElementById(id).classList.remove('hidden');
+    },
+    closeModal(id) {
+        document.getElementById(id).classList.add('hidden');
+    },
+    showToast(msg) {
+        const box = document.getElementById('toast-box');
+        document.getElementById('toast-text').textContent = msg;
+        box.classList.remove('opacity-0', '-translate-y-3');
+        clearTimeout(this._toastTimer);
+        this._toastTimer = setTimeout(() => {
+            box.classList.add('opacity-0', '-translate-y-3');
+        }, 2300);
+    },
+    addKillFeed(killer, victim) {
+        const feed = document.getElementById('kill-feed');
+        const item = document.createElement('div');
+        const kColor = killer.faction === 'blue' ? 'text-blue-400' : 'text-red-400';
+        const vColor = victim.faction === 'blue' ? 'text-blue-400' : 'text-red-400';
+        item.className = 'bg-black/75 border border-white/10 px-2.5 py-1 rounded text-[11px] backdrop-blur-sm shadow transition-opacity duration-500';
+        item.innerHTML = `<span class="${kColor} font-bold">${killer.type.name}</span> <span class="text-amber-400 mx-1">⚔️</span> <span class="${vColor}">${victim.type.name}</span>`;
+        feed.prepend(item);
+        if (feed.children.length > 6) {
+            feed.removeChild(feed.lastChild);
+        }
+        setTimeout(() => {
+            item.style.opacity = '0';
+            setTimeout(() => item.remove(), 500);
+        }, 4000);
+    }
+};
+
+// 4. 3D SAVAŞÇI & EKİPMAN OLUŞTURUCU (DETAYLI PROSEDÜREL MODELLER)
+const ModelFactory = {
+    materials: {},
+    initMaterials() {
+        this.materials = {
+            steel: new THREE.MeshStandardMaterial({ color: 0xb0b8c4, metalness: 0.78, roughness: 0.28 }),
+            darkIron: new THREE.MeshStandardMaterial({ color: 0x3b4048, metalness: 0.7, roughness: 0.4 }),
+            gold: new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.85, roughness: 0.22 }),
+            leather: new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.82 }),
+            wood: new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.85 }),
+            skin: new THREE.MeshStandardMaterial({ color: 0xdba986, roughness: 0.65 }),
+            blueCloth: new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.75 }),
+            blueTrim: new THREE.MeshStandardMaterial({ color: 0x60a5fa, roughness: 0.5 }),
+            redCloth: new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.75 }),
+            redTrim: new THREE.MeshStandardMaterial({ color: 0xf87171, roughness: 0.5 }),
+            horseBrown: new THREE.MeshStandardMaterial({ color: 0x4a2e1b, roughness: 0.7 }),
+            horseBlack: new THREE.MeshStandardMaterial({ color: 0x1f1f24, roughness: 0.65 }),
+            horseWhite: new THREE.MeshStandardMaterial({ color: 0xdcdcdc, roughness: 0.65 })
+        };
+    },
+
+    createWarriorMesh(faction, troopType) {
+        const root = new THREE.Group();
+        const clothMat = faction === 'blue' ? this.materials.blueCloth : this.materials.redCloth;
+        const trimMat = faction === 'blue' ? this.materials.blueTrim : this.materials.redTrim;
+
+        let horseGroup = null;
+        let riderYOffset = 0;
+
+        // ATLI SINIFLAR İÇİN DETAYLI 3D SAVAŞ ATI
+        if (troopType.isMounted) {
+            horseGroup = new THREE.Group();
+            const horseMat = troopType.id === 'heavyCavalry'
+                ? (faction === 'blue' ? this.materials.horseWhite : this.materials.horseBlack)
+                : this.materials.horseBrown;
+
+            // At Gövdesi
+            const body = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.85, 1.95), horseMat);
+            body.position.y = 1.25;
+            body.castShadow = true;
+            horseGroup.add(body);
+
+            // Zırhlı Süvari At Zırhı (Barding)
+            if (troopType.id === 'heavyCavalry') {
+                const caparison = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.75, 2.02), clothMat);
+                caparison.position.y = 1.18;
+                horseGroup.add(caparison);
+
+                const chestPlate = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.65, 0.45), this.materials.steel);
+                chestPlate.position.set(0, 1.32, 0.92);
+                horseGroup.add(chestPlate);
+            }
+
+            // At Boynu ve Başı
+            const neck = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.85, 0.52), horseMat);
+            neck.position.set(0, 1.78, 0.85);
+            neck.rotation.x = -0.45;
+            neck.castShadow = true;
+            horseGroup.add(neck);
+
+            const head = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.38, 0.72), horseMat);
+            head.position.set(0, 2.1, 1.18);
+            head.rotation.x = 0.25;
+            horseGroup.add(head);
+
+            // Kuyruk
+            const tail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.85, 0.2), this.materials.darkIron);
+            tail.position.set(0, 1.15, -1.05);
+            tail.rotation.x = 0.25;
+            horseGroup.add(tail);
+
+            // 4 Bacak (Animasyon için referanslı)
+            const legGeo = new THREE.BoxGeometry(0.2, 0.95, 0.22);
+            const legs = [];
+            const legPositions = [
+                [-0.28, 0.48, 0.7],
+                [0.28, 0.48, 0.7],
+                [-0.28, 0.48, -0.7],
+                [0.28, 0.48, -0.7]
+            ];
+            legPositions.forEach(pos => {
+                const leg = new THREE.Mesh(legGeo, horseMat);
+                leg.position.set(...pos);
+                leg.castShadow = true;
+                horseGroup.add(leg);
+                legs.push(leg);
+            });
+            horseGroup.userData.legs = legs;
+            root.add(horseGroup);
+            riderYOffset = 1.15;
+        }
+
+        // SAVAŞÇI BEDEN GRUBU
+        const rider = new THREE.Group();
+        rider.position.y = riderYOffset;
+        root.add(rider);
+
+        // Bacaklar
+        const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.78, 0.24), this.materials.darkIron);
+        leftLeg.position.set(-0.18, 0.42, 0);
+        const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.78, 0.24), this.materials.darkIron);
+        rightLeg.position.set(0.18, 0.42, 0);
+        if (troopType.isMounted) {
+            leftLeg.position.set(-0.46, 0.45, 0.1);
+            leftLeg.rotation.z = 0.25;
+            rightLeg.position.set(0.46, 0.45, 0.1);
+            rightLeg.rotation.z = -0.25;
+        }
+        rider.add(leftLeg, rightLeg);
+
+        // Gövde / Zırh
+        const torsoMat = (troopType.id === 'heavyCavalry' || troopType.id === 'infantry' || troopType.id === 'crossbowman')
+            ? this.materials.steel : this.materials.leather;
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.85, 0.38), torsoMat);
+        torso.position.y = 1.18;
+        torso.castShadow = true;
+        rider.add(torso);
+
+        // Krallık Tabardı / Pelerini
+        const tabard = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.72, 0.41), clothMat);
+        tabard.position.y = 1.12;
+        rider.add(tabard);
+
+        // Omuzluklar (Ağır sınıflar için)
+        if (troopType.armor >= 11) {
+            const pGeo = new THREE.SphereGeometry(0.22, 8, 8);
+            const pL = new THREE.Mesh(pGeo, this.materials.steel);
+            pL.position.set(-0.4, 1.52, 0);
+            const pR = new THREE.Mesh(pGeo, this.materials.steel);
+            pR.position.set(0.4, 1.52, 0);
+            rider.add(pL, pR);
+        }
+
+        // Kafa & Miğfer
+        const headGroup = new THREE.Group();
+        headGroup.position.set(0, 1.82, 0);
+        const headMesh = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.38, 0.36), this.materials.skin);
+        headGroup.add(headMesh);
+
+        // Sınıfa Özel Miğfer Tasarımı
+        if (troopType.id === 'heavyCavalry') {
+            // Büyük Şövalye Miğferi + Tüy
+            const helm = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.44, 10), this.materials.steel);
+            helm.position.y = 0.04;
+            const plume = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.32, 0.38), trimMat);
+            plume.position.set(0, 0.32, -0.05);
+            headGroup.add(helm, plume);
+        } else if (troopType.id === 'berserker') {
+            // Boynuzlu Savaşçı Miğferi
+            const helm = new THREE.Mesh(new THREE.SphereGeometry(0.23, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.6), this.materials.darkIron);
+            helm.position.y = 0.06;
+            const hornGeo = new THREE.ConeGeometry(0.06, 0.35, 6);
+            const hornL = new THREE.Mesh(hornGeo, this.materials.gold);
+            hornL.position.set(-0.26, 0.22, 0);
+            hornL.rotation.z = 0.65;
+            const hornR = new THREE.Mesh(hornGeo, this.materials.gold);
+            hornR.position.set(0.26, 0.22, 0);
+            hornR.rotation.z = -0.65;
+            headGroup.add(helm, hornL, hornR);
+        } else if (troopType.id === 'archer' || troopType.id === 'horseArcher') {
+            // Kapüşon / Deri Başlık
+            const hood = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.45, 8), clothMat);
+            hood.position.y = 0.16;
+            headGroup.add(hood);
+        } else {
+            // Çelik Burunlu Piyade Miğferi
+            const helm = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.36, 10), this.materials.steel);
+            helm.position.y = 0.16;
+            headGroup.add(helm);
+        }
+        rider.add(headGroup);
+
+        // SAĞ KOL VE SİLAH GRUBU
+        const rightArm = new THREE.Group();
+        rightArm.position.set(0.42, 1.48, 0);
+        const rArmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.62, 0.18), torsoMat);
+        rArmMesh.position.y = -0.25;
+        rightArm.add(rArmMesh);
+
+        // Sınıfa Özel Silah Modeli
+        if (troopType.id === 'infantry') {
+            // Geniş Şövalye Kılıcı
+            const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.06, 0.08), this.materials.gold);
+            hilt.position.set(0, -0.52, 0.12);
+            const blade = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.1, 1.25), this.materials.steel);
+            blade.position.set(0, -0.52, 0.75);
+            rightArm.add(hilt, blade);
+        } else if (troopType.id === 'spearman' || troopType.id === 'heavyCavalry') {
+            // Uzun Kargı / Mızrak
+            const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 2.9, 6), this.materials.wood);
+            shaft.rotation.x = Math.PI / 2;
+            shaft.position.set(0, -0.45, 0.75);
+            const tip = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.35, 6), this.materials.steel);
+            tip.rotation.x = Math.PI / 2;
+            tip.position.set(0, -0.45, 2.25);
+            rightArm.add(shaft, tip);
+        } else if (troopType.id === 'berserker') {
+            // Dev Çift Elli Savaş Baltası
+            const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 1.85, 6), this.materials.wood);
+            handle.rotation.x = Math.PI / 3;
+            handle.position.set(-0.15, -0.35, 0.55);
+            const axeHead = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.52, 0.42), this.materials.steel);
+            axeHead.position.set(-0.15, 0.05, 1.15);
+            rightArm.add(handle, axeHead);
+        } else if (troopType.id === 'crossbowman') {
+            // Ağır Arbalet (Tatar Yayı)
+            const stock = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.14, 0.95), this.materials.wood);
+            stock.position.set(0, -0.45, 0.45);
+            const prod = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.06, 0.08), this.materials.darkIron);
+            prod.position.set(0, -0.42, 0.85);
+            rightArm.add(stock, prod);
+        }
+        rider.add(rightArm);
+
+        // SOL KOL VE KALKAN / YAY
+        const leftArm = new THREE.Group();
+        leftArm.position.set(-0.42, 1.48, 0);
+        const lArmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.62, 0.18), torsoMat);
+        lArmMesh.position.y = -0.25;
+        leftArm.add(lArmMesh);
+
+        if (troopType.hasShield) {
+            // Krallık Sancaklı Kalkan
+            const shieldGroup = new THREE.Group();
+            shieldGroup.position.set(-0.14, -0.35, 0.25);
+            const shieldBase = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.35, 0.08, 12), clothMat);
+            shieldBase.rotation.x = Math.PI / 2;
+            const shieldRim = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.04, 6, 12), this.materials.gold);
+            shieldGroup.add(shieldBase, shieldRim);
+            leftArm.add(shieldGroup);
+        } else if (troopType.id === 'archer' || troopType.id === 'horseArcher') {
+            // Yay ve Sırtta Sadak
+            const bow = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.03, 6, 12, Math.PI), this.materials.wood);
+            bow.rotation.y = Math.PI / 2;
+            bow.position.set(0, -0.35, 0.35);
+            leftArm.add(bow);
+
+            const quiver = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.08, 0.65, 8), this.materials.leather);
+            quiver.position.set(0.15, 1.25, -0.26);
+            quiver.rotation.z = -0.3;
+            rider.add(quiver);
+        }
+        rider.add(leftArm);
+
+        // Arbaletçi Sırt Kalkanı (Pavise)
+        if (troopType.id === 'crossbowman') {
+            const pavise = new THREE.Mesh(new THREE.BoxGeometry(0.68, 1.05, 0.08), clothMat);
+            pavise.position.set(0, 1.18, -0.25);
+            rider.add(pavise);
+        }
+
+        // Seçim / Lider Halkası
+        const ringGeo = new THREE.RingGeometry(0.65, 0.85, 20);
+        const ringMat = new THREE.MeshBasicMaterial({
+            color: faction === 'blue' ? 0x3b82f6 : 0xef4444,
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0.45
+        });
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.06;
+        root.add(ring);
+
+        return {
+            mesh: root,
+            rider,
+            horseGroup,
+            rightArm,
+            leftArm,
+            leftLeg,
+            rightLeg,
+            ring
+        };
+    }
+};
+
+// 5. SAVAŞÇI VARLIĞI (AI + FİZİK + ANİMASYON + OYUNCU KONTROLÜ)
+class Soldier {
+    constructor(id, faction, type, position) {
+        this.id = id;
+        this.faction = faction;
+        this.type = type;
+        this.maxHp = type.hp;
+        this.hp = type.hp;
+        this.mountMaxHp = type.mountHp || 0;
+        this.mountHp = type.mountHp || 0;
+        this.isMounted = type.isMounted;
+        this.alive = true;
+        this.kills = 0;
+
+        this.attackTimer = Math.random() * 0.5;
+        this.attackAnimTimer = 0;
+        this.isBlocking = false;
+        this.animPhase = Math.random() * Math.PI * 2;
+        this.velocity = new THREE.Vector3();
+
+        const rig = ModelFactory.createWarriorMesh(faction, type);
+        this.mesh = rig.mesh;
+        this.rider = rig.rider;
+        this.horseGroup = rig.horseGroup;
+        this.rightArm = rig.rightArm;
+        this.leftArm = rig.leftArm;
+        this.leftLeg = rig.leftLeg;
+        this.rightLeg = rig.rightLeg;
+        this.ring = rig.ring;
+
+        this.mesh.position.copy(position);
+        this.mesh.rotation.y = faction === 'blue' ? 0 : Math.PI;
+        Game.scene.add(this.mesh);
+    }
+
+    getEffectiveSpeed() {
+        return this.isMounted ? this.type.speed : Math.min(this.type.speed, 6.4);
+    }
+
+    getEffectiveRange() {
+        if (!this.isMounted && this.type.id === 'heavyCavalry') return 2.4;
+        return this.type.range;
+    }
+
+    dismount() {
+        if (!this.isMounted) return;
+        this.isMounted = false;
+        if (this.horseGroup) {
+            this.horseGroup.visible = false;
+        }
+        this.rider.position.y = 0;
+        this.leftLeg.position.set(-0.18, 0.42, 0);
+        this.leftLeg.rotation.z = 0;
+        this.rightLeg.position.set(0.18, 0.42, 0);
+        this.rightLeg.rotation.z = 0;
+        Game.spawnParticles(this.mesh.position, 0x8b5a2b, 12);
+    }
+
+    takeDamage(amount, attacker, isRanged = false) {
+        if (!this.alive) return;
+
+        // Kalkan / Blok kontrolü
+        if (!isRanged && this.isBlocking) {
+            SoundFX.playShieldBlock();
+            Game.spawnParticles(this.mesh.position.clone().add(new THREE.Vector3(0, 1.4, 0)), 0xfacc15, 6);
+            amount *= 0.2;
+        }
+
+        // Atlı ise önce ata da hasar gelir
+        if (this.isMounted && Math.random() < 0.45) {
+            let mountDmg = amount;
+            if (attacker && attacker.type.antiCavalry) {
+                mountDmg *= attacker.type.antiCavalry;
+            }
+            this.mountHp -= mountDmg;
+            if (this.mountHp <= 0) {
+                this.mountHp = 0;
+                this.dismount();
+            }
+            return;
+        }
+
+        const mitigated = Math.max(4, amount - this.type.armor * 0.45);
+        this.hp -= mitigated;
+
+        if (!isRanged && !this.isBlocking) {
+            SoundFX.playSwordClash();
+        }
+        Game.spawnParticles(this.mesh.position.clone().add(new THREE.Vector3(0, 1.3, 0)), 0xdc2626, 7);
+
+        if (this.hp <= 0) {
+            this.hp = 0;
+            this.die(attacker);
+        }
+    }
+
+    die(killer) {
+        if (!this.alive) return;
+        this.alive = false;
+        if (killer) {
+            killer.kills++;
+            UI.addKillFeed(killer, this);
+        }
+
+        // Devrilme animasyonu
+        this.mesh.rotation.x = Math.PI / 2;
+        this.mesh.position.y = Game.getTerrainHeight(this.mesh.position.x, this.mesh.position.z) + 0.25;
+        this.ring.visible = false;
+
+        // Oyuncu bu askeri kontrol ediyorsa bildirim ver ve otomatik geçiş hazırla
+        if (Game.possessedUnit === this) {
+            UI.showToast('💀 Kontrol ettiğin asker düştü! [V] ile başka askere geç.');
+            setTimeout(() => {
+                if (Game.state === 'battle' && Game.possessedUnit === this) {
+                    Game.possessNextUnit();
+                }
+            }, 1400);
+        }
+    }
+
+    updateAI(dt, enemies, allies) {
+        if (!this.alive) return;
+
+        this.attackTimer = Math.max(0, this.attackTimer - dt);
+        this.attackAnimTimer = Math.max(0, this.attackAnimTimer - dt);
+        this.isBlocking = false;
+
+        // En yakın düşmanı bul
+        let nearest = null;
+        let minDist = Infinity;
+        for (let i = 0; i < enemies.length; i++) {
+            const e = enemies[i];
+            if (!e.alive) continue;
+            const d = this.mesh.position.distanceTo(e.mesh.position);
+            if (d < minDist) {
+                minDist = d;
+                nearest = e;
+            }
+        }
+        if (!nearest) return;
+
+        const order = Game.factionOrders[this.faction];
+        const moveVec = new THREE.Vector3();
+
+        // Taktik Emir Davranışı
+        if (order === 'follow' && Game.possessedUnit && Game.possessedUnit.faction === this.faction && Game.possessedUnit !== this) {
+            const toLeader = new THREE.Vector3().subVectors(Game.possessedUnit.mesh.position, this.mesh.position);
+            toLeader.y = 0;
+            if (toLeader.length() > 7 && minDist > 10) {
+                moveVec.add(toLeader.normalize());
+            }
+        }
+
+        const toEnemy = new THREE.Vector3().subVectors(nearest.mesh.position, this.mesh.position);
+        toEnemy.y = 0;
+        const dist = toEnemy.length();
+        const dirToEnemy = dist > 0.01 ? toEnemy.clone().divideScalar(dist) : new THREE.Vector3(0, 0, 1);
+
+        const effRange = this.getEffectiveRange();
+
+        if (this.type.isRanged) {
+            // Menzilli AI (Okçu / Arbaletçi / Atlı Okçu)
+            if (dist > effRange * 0.88) {
+                if (order !== 'hold') moveVec.add(dirToEnemy);
+            } else if (dist < 10 && !this.isMounted && order !== 'hold') {
+                // Düşman çok yaklaşırsa biraz geri çekil
+                moveVec.sub(dirToEnemy.clone().multiplyScalar(0.65));
+            } else if (this.isMounted) {
+                // Atlı okçu düşman etrafında daire çizer
+                const strafe = new THREE.Vector3(-dirToEnemy.z, 0, dirToEnemy.x);
+                moveVec.add(strafe);
+            }
+
+            // Hedefe dön ve ateş et
+            const targetAngle = Math.atan2(dirToEnemy.x, dirToEnemy.z);
+            this.mesh.rotation.y = this.lerpAngle(this.mesh.rotation.y, targetAngle, dt * 6);
+
+            if (dist <= effRange && this.attackTimer <= 0) {
+                this.performAttack(nearest);
+            }
+        } else {
+            // Yakın Dövüş AI
+            if (dist > effRange * 0.85) {
+                if (order !== 'hold' || dist < 14) {
+                    moveVec.add(dirToEnemy);
+                }
+            } else {
+                // Menzil içinde saldır veya kalkanla blokla
+                if (this.attackTimer <= 0) {
+                    this.performAttack(nearest);
+                } else if (this.type.hasShield && Math.random() < 0.45) {
+                    this.isBlocking = true;
+                }
+            }
+
+            const lookDir = moveVec.lengthSq() > 0.05 ? moveVec : dirToEnemy;
+            const targetAngle = Math.atan2(lookDir.x, lookDir.z);
+            this.mesh.rotation.y = this.lerpAngle(this.mesh.rotation.y, targetAngle, dt * 8);
+        }
+
+        // Birlikler arası çarpışma / ayrışma (Separation)
+        const sep = new THREE.Vector3();
+        for (let i = 0; i < allies.length; i++) {
+            const other = allies[i];
+            if (other === this || !other.alive) continue;
+            const diff = new THREE.Vector3().subVectors(this.mesh.position, other.mesh.position);
+            diff.y = 0;
+            const d = diff.length();
+            const minSep = this.isMounted ? 2.1 : 1.25;
+            if (d > 0.001 && d < minSep) {
+                sep.add(diff.divideScalar(d).multiplyScalar((minSep - d) * 2.5));
+            }
+        }
+        moveVec.add(sep);
+
+        if (moveVec.lengthSq() > 0.01) {
+            moveVec.normalize();
+            const spd = this.getEffectiveSpeed();
+            this.mesh.position.x += moveVec.x * spd * dt;
+            this.mesh.position.z += moveVec.z * spd * dt;
+            this.animateMovement(dt, spd);
+        } else {
+            this.animateIdle(dt);
+        }
+
+        // Sınırlar ve Zemin Yüksekliği
+        this.clampAndGround();
+    }
+
+    performAttack(target = null) {
+        this.attackTimer = this.type.attackCooldown;
+        this.attackAnimTimer = 0.35;
+
+        if (this.type.isRanged) {
+            SoundFX.playBowShoot();
+            const origin = this.mesh.position.clone().add(new THREE.Vector3(0, this.isMounted ? 2.4 : 1.5, 0));
+            let dir;
+            if (target) {
+                const aimPoint = target.mesh.position.clone().add(new THREE.Vector3(0, 1.2, 0));
+                const dist = origin.distanceTo(aimPoint);
+                // Balistik yay yüksekliği telafisi
+                aimPoint.y += (dist * dist) * 0.0045;
+                dir = aimPoint.sub(origin).normalize();
+            } else {
+                // Oyuncu kamerası doğrultusunda ateş
+                dir = new THREE.Vector3(Math.sin(this.mesh.rotation.y), Game.playerAimPitch, Math.cos(this.mesh.rotation.y)).normalize();
+            }
+            Game.spawnProjectile(origin, dir, this, this.type.projectileType);
+        } else {
+            // Yakın dövüş vuruşu
+            const forward = new THREE.Vector3(Math.sin(this.mesh.rotation.y), 0, Math.cos(this.mesh.rotation.y));
+            const enemies = this.faction === 'blue' ? Game.redArmy : Game.blueArmy;
+            const reach = this.getEffectiveRange() + 0.6;
+
+            let hitAny = false;
+            for (let i = 0; i < enemies.length; i++) {
+                const e = enemies[i];
+                if (!e.alive) continue;
+                const toE = new THREE.Vector3().subVectors(e.mesh.position, this.mesh.position);
+                toE.y = 0;
+                const dist = toE.length();
+                if (dist <= reach) {
+                    toE.normalize();
+                    if (forward.dot(toE) > 0.35 || dist < 1.3) {
+                        let dmg = this.type.damage * (0.85 + Math.random() * 0.3);
+                        if (this.isMounted) dmg *= 1.25; // Süvari hücum bonusu
+                        e.takeDamage(dmg, this, false);
+                        hitAny = true;
+                        if (!this.type.cleave) break;
+                    }
+                }
+            }
+            if (!hitAny && Game.possessedUnit === this) {
+                SoundFX.playBowShoot(); // Kılıç savurma rüzgar sesi
+            }
+        }
+    }
+
+    animateMovement(dt, speed) {
+        this.animPhase += dt * speed * 2.1;
+        if (this.isMounted && this.horseGroup) {
+            const legs = this.horseGroup.userData.legs;
+            if (legs) {
+                legs[0].rotation.x = Math.sin(this.animPhase) * 0.65;
+                legs[1].rotation.x = -Math.sin(this.animPhase) * 0.65;
+                legs[2].rotation.x = -Math.sin(this.animPhase) * 0.65;
+                legs[3].rotation.x = Math.sin(this.animPhase) * 0.65;
+            }
+            this.rider.position.y = 1.15 + Math.abs(Math.sin(this.animPhase)) * 0.08;
+        } else {
+            this.leftLeg.rotation.x = Math.sin(this.animPhase) * 0.6;
+            this.rightLeg.rotation.x = -Math.sin(this.animPhase) * 0.6;
+            this.rider.position.y = Math.abs(Math.sin(this.animPhase)) * 0.06;
+        }
+        this.updateWeaponPose();
+    }
+
+    animateIdle(dt) {
+        this.animPhase += dt * 2.5;
+        this.leftLeg.rotation.x = 0;
+        this.rightLeg.rotation.x = 0;
+        this.updateWeaponPose();
+    }
+
+    updateWeaponPose() {
+        // Saldırı ve Blok kol animasyonu
+        if (this.attackAnimTimer > 0) {
+            const swing = Math.sin((this.attackAnimTimer / 0.35) * Math.PI);
+            this.rightArm.rotation.x = -1.6 * swing;
+        } else {
+            this.rightArm.rotation.x = this.type.isRanged ? -1.1 : -0.25;
+        }
+
+        if (this.isBlocking) {
+            this.leftArm.rotation.x = -1.15;
+            this.leftArm.rotation.y = 0.45;
+        } else {
+            this.leftArm.rotation.x = this.type.isRanged ? -1.2 : 0;
+            this.leftArm.rotation.y = 0;
+        }
+    }
+
+    clampAndGround() {
+        const limit = 115;
+        this.mesh.position.x = Math.max(-limit, Math.min(limit, this.mesh.position.x));
+        this.mesh.position.z = Math.max(-limit, Math.min(limit, this.mesh.position.z));
+        this.mesh.position.y = Game.getTerrainHeight(this.mesh.position.x, this.mesh.position.z);
+    }
+
+    lerpAngle(a, b, t) {
+        let diff = b - a;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        return a + diff * Math.min(1, t);
+    }
+}
+
+// 6. ANA OYUN MOTORU (THREE.JS SAHNE, KAMERA, FİZİK, DÖNGÜ)
+const Game = {
+    scene: null,
+    camera: null,
+    renderer: null,
+    clock: new THREE.Clock(),
+    raycaster: new THREE.Raycaster(),
+    mouseNDC: new THREE.Vector2(),
+
+    state: 'menu', // 'menu' | 'battle' | 'ended'
+    controlMode: 'spectator', // 'control' | 'spectator'
+    possessedUnit: null,
+    blueArmy: [],
+    redArmy: [],
+    projectiles: [],
+    particles: [],
+    banners: [],
+    environmentObjects: [],
+
+    factionOrders: { blue: 'charge', red: 'charge' },
+    battleTime: 0,
+    slowMo: false,
+    currentMap: 'plains',
+
+    // Kamera & Giriş Kontrolleri
+    keys: {},
+    camYaw: 0,
+    camPitch: 0.35,
+    playerAimPitch: 0.05,
+    isMouseDownRight: false,
+    isMouseDownLeft: false,
+
+    init() {
+        const canvas = document.getElementById('game-canvas');
+        this.scene = new THREE.Scene();
+        this.scene.background = new THREE.Color(0x87a3b8);
+        this.scene.fog = new THREE.FogExp2(0x87a3b8, 0.0065);
+
+        this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.2, 450);
+        this.camera.position.set(0, 26, 48);
+
+        this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+        this.renderer.setSize(window.innerWidth, window.innerHeight);
+        this.renderer.shadowMap.enabled = true;
+        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        ModelFactory.initMaterials();
+        this.setupLights();
+        this.buildEnvironment('plains');
+        this.spawnMenuShowcaseBattle();
+        this.bindEvents();
+        this.applyGraphicsSettings();
+
+        this.animate();
+    },
+
+    setupLights() {
+        const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x4d5d38, 0.72);
+        this.scene.add(hemiLight);
+
+        this.dirLight = new THREE.DirectionalLight(0xfff1d6, 1.35);
+        this.dirLight.position.set(65, 95, 55);
+        this.dirLight.castShadow = true;
+        this.dirLight.shadow.mapSize.width = 2048;
+        this.dirLight.shadow.mapSize.height = 2048;
+        this.dirLight.shadow.camera.near = 10;
+        this.dirLight.shadow.camera.far = 260;
+        const d = 95;
+        this.dirLight.shadow.camera.left = -d;
+        this.dirLight.shadow.camera.right = d;
+        this.dirLight.shadow.camera.top = d;
+        this.dirLight.shadow.camera.bottom = -d;
+        this.scene.add(this.dirLight);
+    },
+
+    applyGraphicsSettings() {
+        const q = Settings.graphics;
+        if (q === 'low') {
+            this.renderer.setPixelRatio(1);
+            this.renderer.shadowMap.enabled = false;
+        } else if (q === 'medium') {
+            this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
+            this.renderer.shadowMap.enabled = true;
+            this.dirLight.shadow.mapSize.set(1024, 1024);
+        } else if (q === 'high') {
+            this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+            this.renderer.shadowMap.enabled = true;
+            this.dirLight.shadow.mapSize.set(2048, 2048);
+        } else {
+            this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            this.renderer.shadowMap.enabled = true;
+            this.dirLight.shadow.mapSize.set(2048, 2048);
+        }
+    },
+
+    getTerrainHeight(x, z) {
+        if (this.currentMap === 'valley') {
+            return Math.sin(x * 0.04) * 2.2 + Math.cos(z * 0.04) * 1.8;
+        } else if (this.currentMap === 'fortress') {
+            return Math.max(0, (z * -0.035)) + Math.sin(x * 0.05) * 0.6;
+        }
+        // Açık Ova: Hafif doğal tepeler
+        return Math.sin(x * 0.025) * Math.cos(z * 0.025) * 1.4;
+    },
+
+    clearEnvironment() {
+        this.environmentObjects.forEach(obj => this.scene.remove(obj));
+        this.environmentObjects = [];
+        this.banners = [];
+    },
+
+    buildEnvironment(mapType) {
+        this.currentMap = mapType;
+        this.clearEnvironment();
+
+        // Gökyüzü ve Sis Atmosferi
+        if (mapType === 'valley') {
+            this.scene.background = new THREE.Color(0x6b7c85);
+            this.scene.fog = new THREE.FogExp2(0x6b7c85, 0.0085);
+        } else if (mapType === 'fortress') {
+            this.scene.background = new THREE.Color(0x9c7a5b);
+            this.scene.fog = new THREE.FogExp2(0x9c7a5b, 0.007);
+        } else {
+            this.scene.background = new THREE.Color(0x88a8c4);
+            this.scene.fog = new THREE.FogExp2(0x88a8c4, 0.0055);
+        }
+
+        // Deformasyonlu Arazi Mesh'i
+        const geo = new THREE.PlaneGeometry(260, 260, 64, 64);
+        geo.rotateX(-Math.PI / 2);
+        const pos = geo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+            const x = pos.getX(i);
+            const z = pos.getZ(i);
+            pos.setY(i, this.getTerrainHeight(x, z));
+        }
+        geo.computeVertexNormals();
+
+        const groundColor = mapType === 'fortress' ? 0x6b5d45 : (mapType === 'valley' ? 0x45593c : 0x4e6b38);
+        const groundMat = new THREE.MeshStandardMaterial({ color: groundColor, roughness: 0.92 });
+        const ground = new THREE.Mesh(geo, groundMat);
+        ground.receiveShadow = true;
+        this.scene.add(ground);
+        this.environmentObjects.push(ground);
+
+        // Ortaçağ Çadırları & Kamp Sancakları (Kuzey ve Güney Cepheleri)
+        this.createWarCamp(0, 56, 'blue');
+        this.createWarCamp(0, -56, 'red');
+
+        // Ağaçlar, Kayalar ve Barikatlar
+        const treeCount = mapType === 'plains' ? 32 : 48;
+        for (let i = 0; i < treeCount; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const radius = 38 + Math.random() * 72;
+            const x = Math.cos(angle) * radius;
+            const z = Math.sin(angle) * radius;
+            if (Math.abs(x) < 16) continue; // Orta savaş koridorunu açık tut
+            this.createPineTree(x, z);
+        }
+
+        // Haritaya Özel Savaş Barikatları / Taş Duvarlar
+        if (mapType === 'fortress') {
+            for (let x = -28; x <= 28; x += 8) {
+                if (Math.abs(x) < 5) continue;
+                this.createPalisade(x, -12);
+            }
+        }
+    },
+
+    createWarCamp(cx, cz, faction) {
+        const clothMat = faction === 'blue' ? ModelFactory.materials.blueCloth : ModelFactory.materials.redCloth;
+        for (let i = -1; i <= 1; i += 2) {
+            const tx = cx + i * 18;
+            const tz = cz;
+            const ty = this.getTerrainHeight(tx, tz);
+
+            // Savaş Çadırı
+            const tent = new THREE.Mesh(new THREE.ConeGeometry(4.2, 4.5, 6), clothMat);
+            tent.position.set(tx, ty + 2.25, tz);
+            tent.castShadow = true;
+            this.scene.add(tent);
+            this.environmentObjects.push(tent);
+
+            // Dalgalanan Sancak Direği
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 7.5, 6), ModelFactory.materials.wood);
+            pole.position.set(tx + 4.5, ty + 3.75, tz);
+            this.scene.add(pole);
+            this.environmentObjects.push(pole);
+
+            const banner = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.4, 1.3), clothMat);
+            banner.position.set(tx + 4.5, ty + 6.1, tz + 0.65);
+            this.scene.add(banner);
+            this.environmentObjects.push(banner);
+            this.banners.push(banner);
+        }
+    },
+
+    createPineTree(x, z) {
+        const y = this.getTerrainHeight(x, z);
+        const group = new THREE.Group();
+        group.position.set(x, y, z);
+
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 3.2, 6), ModelFactory.materials.wood);
+        trunk.position.y = 1.6;
+        trunk.castShadow = true;
+
+        const foliageMat = new THREE.MeshStandardMaterial({ color: 0x263d22, roughness: 0.9 });
+        const c1 = new THREE.Mesh(new THREE.ConeGeometry(2.3, 4.2, 7), foliageMat);
+        c1.position.y = 4.2;
+        c1.castShadow = true;
+        const c2 = new THREE.Mesh(new THREE.ConeGeometry(1.7, 3.4, 7), foliageMat);
+        c2.position.y = 6.2;
+
+        group.add(trunk, c1, c2);
+        this.scene.add(group);
+        this.environmentObjects.push(group);
+    },
+
+    createPalisade(x, z) {
+        const y = this.getTerrainHeight(x, z);
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(5.5, 2.4, 0.7), ModelFactory.materials.wood);
+        wall.position.set(x, y + 1.2, z);
+        wall.castShadow = true;
+        wall.receiveShadow = true;
+        this.scene.add(wall);
+        this.environmentObjects.push(wall);
+    },
+
+    clearBattleEntities() {
+        [...this.blueArmy, ...this.redArmy].forEach(s => this.scene.remove(s.mesh));
+        this.projectiles.forEach(p => this.scene.remove(p.mesh));
+        this.particles.forEach(pt => this.scene.remove(pt.mesh));
+        this.blueArmy = [];
+        this.redArmy = [];
+        this.projectiles = [];
+        this.particles = [];
+        this.possessedUnit = null;
+    },
+
+    spawnMenuShowcaseBattle() {
+        this.clearBattleEntities();
+        const showcaseCounts = { infantry: 6, spearman: 4, berserker: 3, archer: 4, crossbowman: 2, heavyCavalry: 3, horseArcher: 2 };
+        this.spawnArmy('blue', showcaseCounts, 28);
+        this.spawnArmy('red', showcaseCounts, -28);
+    },
+
+    spawnArmy(faction, counts, baseZ) {
+        const list = faction === 'blue' ? this.blueArmy : this.redArmy;
+        const dirSign = faction === 'blue' ? 1 : -1;
+        let idCounter = 1;
+
+        // Sınıfları taktik saflar halinde diz (Önde piyade/mızrak, arkada okçu, kanatlarda süvari)
+        const orderKeys = ['infantry', 'spearman', 'berserker', 'archer', 'crossbowman', 'heavyCavalry', 'horseArcher'];
+        orderKeys.forEach(key => {
+            const count = counts[key] || 0;
+            const type = TROOP_TYPES[key];
+            for (let i = 0; i < count; i++) {
+                let rowOffsetZ = 0;
+                let colOffsetX = ((i % 12) - Math.min(count, 12) / 2) * 2.5 + (Math.random() - 0.5) * 0.6;
+                const rowIdx = Math.floor(i / 12);
+
+                if (key === 'archer' || key === 'crossbowman') {
+                    rowOffsetZ = dirSign * (8 + rowIdx * 2.5);
+                } else if (key === 'heavyCavalry' || key === 'horseArcher') {
+                    const side = i % 2 === 0 ? 1 : -1;
+                    colOffsetX = side * (22 + (i % 6) * 2.8);
+                    rowOffsetZ = dirSign * (4 + rowIdx * 3);
+                } else {
+                    rowOffsetZ = dirSign * (rowIdx * 2.6);
+                }
+
+                const z = baseZ + rowOffsetZ;
+                const y = this.getTerrainHeight(colOffsetX, z);
+                const soldier = new Soldier(`${faction}_${idCounter++}`, faction, type, new THREE.Vector3(colOffsetX, y, z));
+                list.push(soldier);
+            }
+        });
+    },
+
+    startCustomBattle() {
+        const blueTotal = Object.values(UI.armyCounts.blue).reduce((a, b) => a + b, 0);
+        const redTotal = Object.values(UI.armyCounts.red).reduce((a, b) => a + b, 0);
+        if (blueTotal === 0 || redTotal === 0) {
+            UI.showToast('⚠️ Her iki orduda da en az 1 asker olmalıdır!');
+            return;
+        }
+
+        UI.closeModal('army-setup-modal');
+        document.getElementById('main-menu').classList.add('hidden');
+        document.getElementById('battle-end-modal').classList.add('hidden');
+        document.getElementById('battle-hud').classList.remove('hidden');
+        document.getElementById('kill-feed').innerHTML = '';
+
+        const mapChoice = document.getElementById('map-select').value;
+        const startRole = document.getElementById('start-role-select').value;
+
+        this.buildEnvironment(mapChoice);
+        this.clearBattleEntities();
+        this.spawnArmy('blue', UI.armyCounts.blue, 34);
+        this.spawnArmy('red', UI.armyCounts.red, -34);
+
+        this.state = 'battle';
+        this.battleTime = 0;
+        this.slowMo = false;
+        this.factionOrders = { blue: 'charge', red: 'charge' };
+
+        SoundFX.playWarHorn();
+
+        if (startRole === 'control' && this.blueArmy.length > 0) {
+            // Mümkünse bir Şövalye veya Piyade ile başlat
+            const preferred = this.blueArmy.find(u => u.type.id === 'heavyCavalry') || this.blueArmy[0];
+            this.possessUnit(preferred);
+        } else {
+            this.setSpectatorMode();
+        }
+    },
+
+    restartSameBattle() {
+        this.startCustomBattle();
+    },
+
+    returnToMenu() {
+        this.state = 'menu';
+        this.possessedUnit = null;
+        this.controlMode = 'spectator';
+        document.getElementById('battle-hud').classList.add('hidden');
+        document.getElementById('battle-end-modal').classList.add('hidden');
+        document.getElementById('crosshair').classList.add('hidden');
+        document.getElementById('main-menu').classList.remove('hidden');
+        this.buildEnvironment('plains');
+        this.spawnMenuShowcaseBattle();
+    },
+
+    possessUnit(unit) {
+        if (!unit || !unit.alive) return;
+        this.possessedUnit = unit;
+        this.controlMode = 'control';
+        this.camYaw = unit.mesh.rotation.y + Math.PI;
+        this.camPitch = 0.22;
+
+        document.getElementById('btn-toggle-mode').innerHTML = '👁️ İzleyici Modu [C]';
+        document.getElementById('controlled-unit-panel').classList.remove('hidden');
+        document.getElementById('spectator-hint-panel').classList.add('hidden');
+        document.getElementById('action-buttons-panel').classList.remove('hidden');
+        document.getElementById('crosshair').classList.remove('hidden');
+
+        UI.showToast(`⚔️ ${unit.type.name} kontrol ediliyor!`);
+    },
+
+    possessNextUnit() {
+        const pool = this.blueArmy.filter(u => u.alive);
+        const fallbackPool = this.redArmy.filter(u => u.alive);
+        const list = pool.length > 0 ? pool : fallbackPool;
+        if (list.length === 0) return;
+
+        const curIdx = list.indexOf(this.possessedUnit);
+        const nextUnit = list[(curIdx + 1) % list.length];
+        this.possessUnit(nextUnit);
+    },
+
+    setSpectatorMode() {
+        this.controlMode = 'spectator';
+        this.possessedUnit = null;
+        document.getElementById('btn-toggle-mode').innerHTML = '⚔️ Askere Geç [C]';
+        document.getElementById('controlled-unit-panel').classList.add('hidden');
+        document.getElementById('spectator-hint-panel').classList.remove('hidden');
+        document.getElementById('action-buttons-panel').classList.add('hidden');
+        document.getElementById('crosshair').classList.add('hidden');
+        this.camera.position.set(0, 26, 46);
+        this.camYaw = 0;
+        this.camPitch = 0.42;
+        UI.showToast('👁️ Serbest İzleyici Kamerası Aktif');
+    },
+
+    toggleControlMode() {
+        if (this.controlMode === 'control') {
+            this.setSpectatorMode();
+        } else {
+            this.possessNextUnit();
+        }
+    },
+
+    issueOrder(order) {
+        const faction = this.possessedUnit ? this.possessedUnit.faction : 'blue';
+        this.factionOrders[faction] = order;
+        const names = {
+            charge: '⚔️ HÜCUM EMRİ VERİLDİ!',
+            follow: '🚩 BENİ TAKİP EDİN EMRİ!',
+            hold: '🛡️ MEVZİ ALIN / KALKAN DUVARI!'
+        };
+        SoundFX.playWarHorn();
+        UI.showToast(names[order]);
+    },
+
+    toggleSlowMo() {
+        this.slowMo = !this.slowMo;
+        UI.showToast(this.slowMo ? '⏳ Ağır Çekim Açık' : '⚡ Normal Hız');
+    },
+
+    spawnProjectile(origin, dir, owner, projType) {
+        const len = projType === 'bolt' ? 0.65 : 0.95;
+        const geo = new THREE.CylinderGeometry(0.02, 0.025, len, 5);
+        geo.rotateX(Math.PI / 2);
+        const mat = new THREE.MeshBasicMaterial({ color: projType === 'bolt' ? 0xe5e7eb : 0xd97706 });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.copy(origin);
+        mesh.lookAt(origin.clone().add(dir));
+        this.scene.add(mesh);
+
+        const speed = projType === 'bolt' ? 56 : 44;
+        this.projectiles.push({
+            mesh,
+            vel: dir.clone().multiplyScalar(speed),
+            owner,
+            damage: owner.type.damage,
+            life: 3.5
+        });
+    },
+
+    spawnParticles(pos, colorHex, count = 8) {
+        if (Settings.graphics === 'low') return;
+        const geo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
+        const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+        for (let i = 0; i < count; i++) {
+            const m = new THREE.Mesh(geo, mat);
+            m.position.copy(pos);
+            this.scene.add(m);
+            this.particles.push({
+                mesh: m,
+                vel: new THREE.Vector3((Math.random() - 0.5) * 7, Math.random() * 6 + 2, (Math.random() - 0.5) * 7),
+                life: 0.45 + Math.random() * 0.25
+            });
+        }
+    },
+
+    triggerPlayerAttackStart() {
+        if (this.controlMode !== 'control' || !this.possessedUnit || !this.possessedUnit.alive) return;
+        this.isMouseDownLeft = true;
+        if (this.possessedUnit.attackTimer <= 0) {
+            this.possessedUnit.performAttack(null);
+        }
+    },
+
+    triggerPlayerAttackRelease() {
+        this.isMouseDownLeft = false;
+    },
+
+    triggerPlayerBlock(active) {
+        if (this.controlMode !== 'control' || !this.possessedUnit || !this.possessedUnit.alive) return;
+        this.possessedUnit.isBlocking = active;
+        const ind = document.getElementById('block-indicator');
+        if (active) ind.classList.remove('hidden');
+        else ind.classList.add('hidden');
+    },
+
+    updatePossessedUnit(dt) {
+        const u = this.possessedUnit;
+        if (!u || !u.alive) return;
+
+        u.attackTimer = Math.max(0, u.attackTimer - dt);
+        u.attackAnimTimer = Math.max(0, u.attackAnimTimer - dt);
+
+        if (this.isMouseDownLeft && u.attackTimer <= 0) {
+            u.performAttack(null);
+        }
+
+        // Hareket Girişleri (WASD)
+        let forwardInput = 0;
+        let rightInput = 0;
+        if (this.keys['KeyW'] || this.keys['ArrowUp']) forwardInput += 1;
+        if (this.keys['KeyS'] || this.keys['ArrowDown']) forwardInput -= 1;
+        if (this.keys['KeyD'] || this.keys['ArrowRight']) rightInput += 1;
+        if (this.keys['KeyA'] || this.keys['ArrowLeft']) rightInput -= 1;
+
+        const forwardDir = new THREE.Vector3(-Math.sin(this.camYaw), 0, -Math.cos(this.camYaw));
+        const rightDir = new THREE.Vector3(Math.cos(this.camYaw), 0, -Math.sin(this.camYaw));
+
+        const move = new THREE.Vector3();
+        move.addScaledVector(forwardDir, forwardInput);
+        move.addScaledVector(rightDir, rightInput);
+
+        // Karakteri kamera yönüne çevir
+        const aimYaw = Math.atan2(forwardDir.x, forwardDir.z);
+        u.mesh.rotation.y = u.lerpAngle(u.mesh.rotation.y, aimYaw, dt * 14);
+        this.playerAimPitch = Math.max(-0.45, Math.min(0.55, 0.32 - this.camPitch));
+
+        if (move.lengthSq() > 0.01) {
+            move.normalize();
+            const sprintMult = this.keys['ShiftLeft'] ? 1.28 : 1.0;
+            const spd = u.getEffectiveSpeed() * sprintMult;
+            u.mesh.position.x += move.x * spd * dt;
+            u.mesh.position.z += move.z * spd * dt;
+            u.animateMovement(dt, spd);
+        } else {
+            u.animateIdle(dt);
+        }
+
+        u.clampAndGround();
+
+        // 3. Şahıs Omuz Üstü Kamera Takibi
+        const camDist = u.isMounted ? 6.2 : 4.6;
+        const camHeight = u.isMounted ? 3.5 : 2.5;
+        const targetPos = u.mesh.position.clone().add(new THREE.Vector3(0, camHeight, 0));
+        const offsetX = Math.sin(this.camYaw) * camDist * Math.cos(this.camPitch);
+        const offsetZ = Math.cos(this.camYaw) * camDist * Math.cos(this.camPitch);
+        const offsetY = Math.sin(this.camPitch) * camDist;
+
+        this.camera.position.lerp(new THREE.Vector3(targetPos.x + offsetX, targetPos.y + offsetY, targetPos.z + offsetZ), Math.min(1, dt * 18));
+        this.camera.lookAt(targetPos.x - forwardDir.x * 6, targetPos.y + this.playerAimPitch * 6, targetPos.z - forwardDir.z * 6);
+    },
+
+    updateSpectatorCamera(dt) {
+        const forward = new THREE.Vector3(-Math.sin(this.camYaw), 0, -Math.cos(this.camYaw));
+        const right = new THREE.Vector3(Math.cos(this.camYaw), 0, -Math.sin(this.camYaw));
+        const spd = (this.keys['ShiftLeft'] ? 46 : 24) * dt;
+
+        if (this.keys['KeyW']) this.camera.position.addScaledVector(forward, spd);
+        if (this.keys['KeyS']) this.camera.position.addScaledVector(forward, -spd);
+        if (this.keys['KeyD']) this.camera.position.addScaledVector(right, spd);
+        if (this.keys['KeyA']) this.camera.position.addScaledVector(right, -spd);
+        if (this.keys['KeyE']) this.camera.position.y += spd;
+        if (this.keys['KeyQ']) this.camera.position.y = Math.max(2.5, this.camera.position.y - spd);
+
+        const lookTarget = new THREE.Vector3(
+            this.camera.position.x - Math.sin(this.camYaw) * 10,
+            this.camera.position.y - Math.sin(this.camPitch) * 10,
+            this.camera.position.z - Math.cos(this.camYaw) * 10
+        );
+        this.camera.lookAt(lookTarget);
+    },
+
+    updateProjectiles(dt) {
+        for (let i = this.projectiles.length - 1; i >= 0; i--) {
+            const p = this.projectiles[i];
+            p.life -= dt;
+            p.vel.y -= 14.5 * dt; // Yerçekimi
+            p.mesh.position.addScaledVector(p.vel, dt);
+            p.mesh.lookAt(p.mesh.position.clone().add(p.vel));
+
+            let hit = false;
+            const targets = p.owner.faction === 'blue' ? this.redArmy : this.blueArmy;
+            for (let j = 0; j < targets.length; j++) {
+                const t = targets[j];
+                if (!t.alive) continue;
+                const hitRadius = t.isMounted ? 1.25 : 0.85;
+                const hitHeight = t.isMounted ? 2.8 : 2.0;
+                const dx = p.mesh.position.x - t.mesh.position.x;
+                const dz = p.mesh.position.z - t.mesh.position.z;
+                const dy = p.mesh.position.y - t.mesh.position.y;
+                if (dx * dx + dz * dz < hitRadius * hitRadius && dy >= 0 && dy <= hitHeight) {
+                    t.takeDamage(p.damage, p.owner, true);
+                    hit = true;
+                    break;
+                }
+            }
+
+            if (hit || p.mesh.position.y <= this.getTerrainHeight(p.mesh.position.x, p.mesh.position.z) || p.life <= 0) {
+                this.scene.remove(p.mesh);
+                this.projectiles.splice(i, 1);
+            }
+        }
+    },
+
+    updateParticles(dt) {
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+            const pt = this.particles[i];
+            pt.life -= dt;
+            pt.vel.y -= 16 * dt;
+            pt.mesh.position.addScaledVector(pt.vel, dt);
+            pt.mesh.scale.setScalar(Math.max(0.01, pt.life * 1.5));
+            if (pt.life <= 0) {
+                this.scene.remove(pt.mesh);
+                this.particles.splice(i, 1);
+            }
+        }
+    },
+
+    updateHUD() {
+        const blueAlive = this.blueArmy.filter(u => u.alive).length;
+        const redAlive = this.redArmy.filter(u => u.alive).length;
+        const total = Math.max(1, blueAlive + redAlive);
+
+        document.getElementById('hud-blue-count').textContent = blueAlive;
+        document.getElementById('hud-red-count').textContent = redAlive;
+        document.getElementById('hud-balance-blue').style.width = `${(blueAlive / total) * 100}%`;
+        document.getElementById('hud-balance-red').style.width = `${(redAlive / total) * 100}%`;
+
+        const mins = String(Math.floor(this.battleTime / 60)).padStart(2, '0');
+        const secs = String(Math.floor(this.battleTime % 60)).padStart(2, '0');
+        document.getElementById('hud-battle-timer').textContent = `${mins}:${secs}`;
+
+        if (this.controlMode === 'control' && this.possessedUnit) {
+            const u = this.possessedUnit;
+            document.getElementById('unit-name').textContent = u.type.name;
+            document.getElementById('unit-faction-dot').className = `w-3 h-3 rounded-full ${u.faction === 'blue' ? 'bg-blue-500' : 'bg-red-500'}`;
+            document.getElementById('unit-subinfo').textContent = `${u.faction === 'blue' ? 'Kuzey İttifakı' : 'Güney İmparatorluğu'} • Leş: ${u.kills}`;
+            document.getElementById('unit-weapon-badge').textContent = u.type.weaponLabel;
+            document.getElementById('unit-hp-text').textContent = `${Math.ceil(u.hp)} / ${u.maxHp}`;
+            document.getElementById('unit-hp-bar').style.width = `${(u.hp / u.maxHp) * 100}%`;
+
+            const mCont = document.getElementById('mount-hp-container');
+            if (u.isMounted) {
+                mCont.classList.remove('hidden');
+                document.getElementById('mount-hp-text').textContent = `${Math.ceil(u.mountHp)} / ${u.mountMaxHp}`;
+                document.getElementById('mount-hp-bar').style.width = `${(u.mountHp / u.mountMaxHp) * 100}%`;
+            } else {
+                mCont.classList.add('hidden');
+            }
+        }
+
+        // Zafer / Yenilgi Kontrolü
+        if (this.state === 'battle' && (blueAlive === 0 || redAlive === 0)) {
+            this.state = 'ended';
+            const blueWon = blueAlive > 0;
+            const blueKills = this.blueArmy.reduce((s, u) => s + u.kills, 0);
+            const redKills = this.redArmy.reduce((s, u) => s + u.kills, 0);
+
+            document.getElementById('end-title').textContent = blueWon ? 'KUZEY İTTİFAKI ZAFERİ!' : 'GÜNEY İMPARATORLUĞU ZAFERİ!';
+            document.getElementById('end-subtitle').textContent = blueWon
+                ? 'Mavi sancaklar savaş meydanında gururla dalgalanıyor!'
+                : 'Kırmızı lejyonlar düşman saflarını darmadağın etti!';
+            document.getElementById('end-blue-stats').textContent = `Hayatta: ${blueAlive} • Leş: ${blueKills}`;
+            document.getElementById('end-red-stats').textContent = `Hayatta: ${redAlive} • Leş: ${redKills}`;
+
+            SoundFX.playWarHorn();
+            setTimeout(() => UI.openModal('battle-end-modal'), 900);
+        }
+    },
+
+    animate() {
+        requestAnimationFrame(() => this.animate());
+
+        let dt = Math.min(0.05, this.clock.getDelta());
+        if (this.slowMo && this.state === 'battle') dt *= 0.35;
+
+        // Sancakları rüzgarda dalgalandır
+        const t = performance.now() * 0.004;
+        this.banners.forEach((b, idx) => {
+            b.rotation.y = Math.sin(t + idx) * 0.25;
+        });
+
+        if (this.state === 'menu') {
+            // Ana Menü Sinematik Dönen Kamera & Arka Plan Çatışması
+            const angle = performance.now() * 0.00022;
+            this.camera.position.set(Math.sin(angle) * 44, 21, Math.cos(angle) * 44);
+            this.camera.lookAt(0, 2, 0);
+
+            this.blueArmy.forEach(u => u.updateAI(dt, this.redArmy, this.blueArmy));
+            this.redArmy.forEach(u => u.updateAI(dt, this.blueArmy, this.redArmy));
+            this.updateProjectiles(dt);
+            this.updateParticles(dt);
+
+            if (this.blueArmy.filter(u => u.alive).length === 0 || this.redArmy.filter(u => u.alive).length === 0) {
+                this.spawnMenuShowcaseBattle();
+            }
+        } else if (this.state === 'battle' || this.state === 'ended') {
+            if (this.state === 'battle') this.battleTime += dt;
+
+            // Yapay zeka güncellemeleri (Oyuncu kontrolündeki asker hariç)
+            this.blueArmy.forEach(u => {
+                if (u !== this.possessedUnit) u.updateAI(dt, this.redArmy, this.blueArmy);
+            });
+            this.redArmy.forEach(u => {
+                if (u !== this.possessedUnit) u.updateAI(dt, this.blueArmy, this.redArmy);
+            });
+
+            if (this.controlMode === 'control' && this.possessedUnit) {
+                this.updatePossessedUnit(dt);
+            } else {
+                this.updateSpectatorCamera(dt);
+            }
+
+            this.updateProjectiles(dt);
+            this.updateParticles(dt);
+            this.updateHUD();
+        }
+
+        this.renderer.render(this.scene, this.camera);
+    },
+
+    bindEvents() {
+        window.addEventListener('resize', () => {
+            this.camera.aspect = window.innerWidth / window.innerHeight;
+            this.camera.updateProjectionMatrix();
+            this.renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        window.addEventListener('keydown', e => {
+            this.keys[e.code] = true;
+            if (this.state !== 'battle') return;
+
+            if (e.code === 'KeyC') this.toggleControlMode();
+            if (e.code === 'KeyV') this.possessNextUnit();
+            if (e.code === 'KeyT') this.toggleSlowMo();
+            if (e.code === 'KeyF') this.triggerPlayerAttackStart();
+            if (e.code === 'KeyQ' && this.controlMode === 'control') this.triggerPlayerBlock(true);
+
+            if (e.code === 'F1') { e.preventDefault(); this.issueOrder('charge'); }
+            if (e.code === 'F2') { e.preventDefault(); this.issueOrder('follow'); }
+            if (e.code === 'F3') { e.preventDefault(); this.issueOrder('hold'); }
+        });
+
+        window.addEventListener('keyup', e => {
+            this.keys[e.code] = false;
+            if (e.code === 'KeyF') this.triggerPlayerAttackRelease();
+            if (e.code === 'KeyQ' && this.controlMode === 'control') this.triggerPlayerBlock(false);
+        });
+
+        const canvas = document.getElementById('game-canvas');
+        canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+        canvas.addEventListener('mousedown', e => {
+            if (this.state !== 'battle') return;
+            if (e.button === 2) {
+                this.isMouseDownRight = true;
+                if (this.controlMode === 'control') {
+                    this.triggerPlayerBlock(true);
+                }
+            } else if (e.button === 0) {
+                // Tıklanan yerde bir asker var mı kontrol et (Raycasting ile Asker Seçimi!)
+                this.mouseNDC.x = (e.clientX / window.innerWidth) * 2 - 1;
+                this.mouseNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
+                this.raycaster.setFromCamera(this.mouseNDC, this.camera);
+
+                const allAlive = [...this.blueArmy, ...this.redArmy].filter(u => u.alive);
+                let clickedSoldier = null;
+                let bestDist = 1.65;
+
+                for (let i = 0; i < allAlive.length; i++) {
+                    const s = allAlive[i];
+                    if (s === this.possessedUnit) continue;
+                    const center = s.mesh.position.clone().add(new THREE.Vector3(0, 1.3, 0));
+                    const distToRay = this.raycaster.ray.distanceToPoint(center);
+                    if (distToRay < bestDist) {
+                        bestDist = distToRay;
+                        clickedSoldier = s;
+                    }
+                }
+
+                // İzleyici modundaysak veya başka askere tıklandıysa o askere geç
+                if (clickedSoldier && (this.controlMode === 'spectator' || e.shiftKey)) {
+                    this.possessUnit(clickedSoldier);
+                    return;
+                }
+
+                if (this.controlMode === 'control') {
+                    this.triggerPlayerAttackStart();
+                }
+            }
+        });
+
+        window.addEventListener('mouseup', e => {
+            if (e.button === 2) {
+                this.isMouseDownRight = false;
+                if (this.controlMode === 'control') {
+                    this.triggerPlayerBlock(false);
+                }
+            } else if (e.button === 0) {
+                this.triggerPlayerAttackRelease();
+            }
+        });
+
+        window.addEventListener('mousemove', e => {
+            if (this.state !== 'battle') return;
+            const sens = 0.0042 * Settings.sensitivity;
+            if (this.controlMode === 'control' || this.isMouseDownRight) {
+                this.camYaw -= e.movementX * sens;
+                this.camPitch = Math.max(-0.2, Math.min(1.15, this.camPitch + e.movementY * sens));
+            }
+        });
+    }
+};
+
+// Sayfa Yüklendiğinde Başlat
+window.onload = function () {
+    UI.initArmySliders();
+    Game.init();
+};
+</script>
+</body>
+</html>
+```
