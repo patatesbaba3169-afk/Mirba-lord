@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mount & Blade: Realm of War 3D</title>
+    <!-- CSS Dosyası Bağlantısı -->
+    <link rel="stylesheet" href="style.css">
+    <!-- Three.js 3D Kütüphanesi -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+    <div id="game-container"></div>
+
+    <!-- ANA MENÜ -->
+    <div id="main-menu" class="overlay">
+        <div class="menu-box">
+            <h1 class="game-title">REALM OF WAR</h1>
+            <p class="subtitle">3D ORTAÇAĞ SAVAŞ SİMÜLATÖRÜ</p>
+
+            <div class="setup-grid">
+                <div class="faction-card blue-team">
+                    <h3>MAVİ KRALLIK (SEN)</h3>
+                    <label>Diyar Seçimi:</label>
+                    <select id="blue-faction">
+                        <option value="vlandia">Vlandiya (Ağır Süvari & Arbalet)</option>
+                        <option value="sturgia">Sturgiya (Kalkan Duvarı & Balta)</option>
+                        <option value="battania">Batanya (Usta Okçular)</option>
+                        <option value="khuzait">Kuzait (Atlı Okçular)</option>
+                        <option value="empire">İmparatorluk (Dengeli Lejyon)</option>
+                        <option value="aserai">Aseray (Hızlı Süvari & Mızrak)</option>
+                    </select>
+                    <label>Ordu Büyüklüğü: <span id="blue-count-val">30</span></label>
+                    <input type="range" id="blue-count" min="10" max="60" value="30">
+                </div>
+
+                <div class="faction-card red-team">
+                    <h3>KIRMIZI İMPARATORLUK (DÜŞMAN)</h3>
+                    <label>Diyar Seçimi:</label>
+                    <select id="red-faction">
+                        <option value="empire">İmparatorluk (Dengeli Lejyon)</option>
+                        <option value="vlandia">Vlandiya (Ağır Süvari & Arbalet)</option>
+                        <option value="sturgia">Sturgiya (Kalkan Duvarı & Balta)</option>
+                        <option value="battania">Batanya (Usta Okçular)</option>
+                        <option value="khuzait">Kuzait (Atlı Okçular)</option>
+                        <option value="aserai">Aseray (Hızlı Süvari & Mızrak)</option>
+                    </select>
+                    <label>Ordu Büyüklüğü: <span id="red-count-val">30</span></label>
+                    <input type="range" id="red-count" min="10" max="60" value="30">
+                </div>
+            </div>
+
+            <div class="menu-buttons">
+                <button id="btn-start" class="btn-primary">SAVAŞI BAŞLAT</button>
+                <button id="btn-troops" class="btn-secondary">BİRLİK ANSİKLOPEDİSİ</button>
+                <button id="btn-settings" class="btn-secondary">AYARLAR</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- AYARLAR MENÜSÜ -->
+    <div id="settings-menu" class="overlay hidden">
+        <div class="menu-box small">
+            <h2>GRAFİK VE SES AYARLARI</h2>
+            <div class="setting-row">
+                <label>Gölge Kalitesi:</label>
+                <select id="shadow-quality">
+                    <option value="high">Yüksek (2048px)</option>
+                    <option value="medium" selected>Orta (1024px)</option>
+                    <option value="off">Kapalı (Yüksek FPS)</option>
+                </select>
+            </div>
+            <div class="setting-row">
+                <label>Ses Efektleri:</label>
+                <input type="checkbox" id="sound-toggle" checked>
+            </div>
+            <div class="setting-row">
+                <label>Fare Hassasiyeti:</label>
+                <input type="range" id="mouse-sens" min="1" max="10" value="5">
+            </div>
+            <button id="btn-close-settings" class="btn-primary">KAYDET VE DÖN</button>
+        </div>
+    </div>
+
+    <!-- BİRLİK ANSİKLOPEDİSİ -->
+    <div id="troops-menu" class="overlay hidden">
+        <div class="menu-box">
+            <h2>8 BENZERSİZ SAVAŞÇI SINIFI</h2>
+            <div class="troop-list">
+                <div class="troop-item"><strong>1. Kalkanlı Piyade:</strong> Okları durdurur, ön cepheyi tutar.</div>
+                <div class="troop-item"><strong>2. Çift Elli Baltacı:</strong> Kalkanları parçalayan yüksek hasarlı şok birliği.</div>
+                <div class="troop-item"><strong>3. Kargıcı / Mızrakçı:</strong> Süvarilere karşı ekstra ağır hasar verir.</div>
+                <div class="troop-item"><strong>4. Usta Okçu:</strong> Uzun menzilden hızlı ok yağmuru yapar.</div>
+                <div class="troop-item"><strong>5. Ağır Arbaletçi:</strong> Zırh delen yüksek hızlı oklar atar.</div>
+                <div class="troop-item"><strong>6. Ağır Süvari:</strong> At sırtında düşman hatlarını ezer.</div>
+                <div class="troop-item"><strong>7. Atlı Okçu:</strong> Düşman etrafında daire çizerek ok atar.</div>
+                <div class="troop-item"><strong>8. Sancaktar:</strong> Yakınındaki dost birliklere can ve saldırı bonusu verir.</div>
+            </div>
+            <button id="btn-close-troops" class="btn-primary">GERİ DÖN</button>
+        </div>
+    </div>
+
+    <!-- SAVAŞ İÇİ HUD -->
+    <div id="battle-hud" class="hidden">
+        <div class="top-bar">
+            <div class="army-bar blue">MAVİ ORDU: <span id="hud-blue-alive">30</span></div>
+            <div class="mode-badge" id="mode-indicator">MOD: KOMUTAN / İZLEYİCİ</div>
+            <div class="army-bar red">KIRMIZI ORDU: <span id="hud-red-alive">30</span></div>
+        </div>
+
+        <div id="player-stats" class="hidden">
+            <div class="stat-box">Sınıf: <span id="p-class">-</span></div>
+            <div class="health-bar-bg"><div id="p-health-fill"></div></div>
+        </div>
+
+        <div class="controls-help">
+            <div><strong>[WASD]</strong> Hareket / Kamera | <strong>[Sol Tık]</strong> Saldır / Asker Seç</div>
+            <div><strong>[F1]</strong> Hücum | <strong>[F2]</strong> Beni Takip Et | <strong>[F3]</strong> Mevzi Tut</div>
+            <div><strong>[F]</strong> En Yakın Askere Geç | <strong>[V]</strong> İzleyici Moduna Dön | <strong>[ESC]</strong> Menü</div>
+        </div>
+
+        <div id="kill-feed"></div>
+    </div>
+
+    <!-- SAVAŞ SONU EKRANI -->
+    <div id="end-screen" class="overlay hidden">
+        <div class="menu-box small">
+            <h1 id="winner-title">ZAFER!</h1>
+            <p id="winner-desc">Düşman ordusu tamamen yok edildi.</p>
+            <button id="btn-restart" class="btn-primary">ANA MENÜYE DÖN</button>
+        </div>
+    </div>
+
+    <!-- JavaScript Dosyası Bağlantısı -->
+    <script src="script.js"></script>
+</body>
+</html>
