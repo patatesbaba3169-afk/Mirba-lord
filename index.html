@@ -1,0 +1,2571 @@
+```html
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MİRBAÇLORD - 3D Orta Çağ & Hayvancıkcıklar Savaş Simülatörü</title>
+    <!-- Three.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Cinzel & Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --gold: #d4af37;
+            --gold-bright: #f6d365;
+            --bronze: #785a2c;
+            --panel-dark: rgba(14, 16, 20, 0.93);
+        }
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #090a0d;
+            font-family: 'Inter', sans-serif;
+            color: #ece6da;
+        }
+        .font-medieval {
+            font-family: 'Cinzel', serif;
+        }
+        #canvasWrapper {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .m-panel {
+            background: linear-gradient(180deg, rgba(24, 27, 33, 0.95) 0%, rgba(12, 13, 17, 0.98) 100%);
+            border: 2px solid var(--bronze);
+            box-shadow: 0 14px 44px rgba(0, 0, 0, 0.88), inset 0 0 24px rgba(212, 175, 55, 0.08);
+            border-radius: 10px;
+        }
+        .m-btn {
+            background: linear-gradient(180deg, #362d20 0%, #1c1710 100%);
+            border: 1px solid #8f6f3e;
+            color: #f4e6ca;
+            font-family: 'Cinzel', serif;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            transition: all 0.16s ease;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 224, 160, 0.22);
+            cursor: pointer;
+        }
+        .m-btn:hover {
+            background: linear-gradient(180deg, #52432e 0%, #2b2217 100%);
+            border-color: var(--gold-bright);
+            color: #ffffff;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(212, 175, 55, 0.3);
+        }
+        .m-btn:active {
+            transform: translateY(1px);
+        }
+        .m-btn-crimson {
+            background: linear-gradient(180deg, #881c1c 0%, #4b0d0d 100%);
+            border: 1px solid #e0b84c;
+            color: #fff5db;
+        }
+        .m-btn-crimson:hover {
+            background: linear-gradient(180deg, #ab2424 0%, #631111 100%);
+            box-shadow: 0 6px 24px rgba(225, 65, 65, 0.45);
+        }
+        .m-btn-emerald {
+            background: linear-gradient(180deg, #0f6848 0%, #083c29 100%);
+            border: 1px solid #38bdf8;
+            color: #ecfdf5;
+        }
+        .m-btn-emerald:hover {
+            background: linear-gradient(180deg, #14855c 0%, #0b4f36 100%);
+            box-shadow: 0 6px 22px rgba(56, 189, 248, 0.35);
+        }
+        .tab-selected {
+            background: linear-gradient(180deg, #634d2d 0%, #382b18 100%);
+            border-color: var(--gold-bright);
+            color: #fff;
+        }
+        input[type=range] {
+            accent-color: #d4af37;
+            cursor: pointer;
+        }
+        input[type=number]::-webkit-inner-spin-button {
+            opacity: 1;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.35);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #785a2c;
+            border-radius: 3px;
+        }
+        @keyframes killFade {
+            0% { opacity: 1; transform: translateX(0); }
+            80% { opacity: 0.95; }
+            100% { opacity: 0; transform: translateX(14px); }
+        }
+        .kill-entry {
+            animation: killFade 4.5s forwards;
+        }
+        @keyframes floatDmg {
+            0% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+            100% { opacity: 0; transform: translate(-50%, -38px) scale(1.25); }
+        }
+        .dmg-popup {
+            position: fixed;
+            pointer-events: none;
+            font-weight: 900;
+            font-size: 14px;
+            text-shadow: 0 2px 4px #000;
+            animation: floatDmg 0.85s ease-out forwards;
+            z-index: 24;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 3D WebGL Sahne Alanı -->
+    <div id="canvasWrapper"></div>
+
+    <!-- Yüzen Hasar Sayıları Katmanı -->
+    <div id="damageOverlay" class="fixed inset-0 pointer-events-none z-20 overflow-hidden"></div>
+
+    <!-- Özel Bildirim Kutusu (Toast - alert() yerine) -->
+    <div id="toastBox" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 hidden pointer-events-none">
+        <div id="toastText" class="m-panel px-5 py-2.5 text-amber-200 font-semibold text-xs sm:text-sm border-amber-400 shadow-2xl"></div>
+    </div>
+
+    <!-- ==================== 1. ANA MENÜ (MAIN MENU) ==================== -->
+    <div id="mainMenuScreen" class="fixed inset-0 z-30 flex flex-col justify-between p-4 sm:p-8 bg-gradient-to-r from-black/85 via-black/45 to-transparent">
+        <!-- Üst Marka & Başlık -->
+        <div class="max-w-2xl mt-2 sm:mt-4">
+            <div class="inline-flex items-center gap-2 px-3 py-1 mb-2 rounded bg-amber-950/85 border border-amber-500/60 text-amber-300 text-xs font-bold tracking-widest uppercase">
+                <span>⚔️ 3D DESTANSI SAVAŞ SİMÜLATÖRÜ</span>
+                <span>•</span>
+                <span>BİRİM BAŞINA 120 ASKER</span>
+            </div>
+            <h1 class="font-medieval text-4xl sm:text-6xl md:text-7xl font-black text-transparent bg-clip-text bg-gradient-to-b from-amber-100 via-amber-400 to-amber-700 drop-shadow-[0_6px_18px_rgba(0,0,0,0.95)] tracking-wider">
+                MİRBAÇLORD
+            </h1>
+            <p class="font-medieval text-sm sm:text-lg text-amber-200/90 tracking-widest mt-1">
+                VLANDİYA • İMPARATORLUK • HAYVANCIKCIKLAR
+            </p>
+        </div>
+
+        <!-- Alt Menü Butonları & Kısayol Kartı -->
+        <div class="flex flex-col lg:flex-row items-start lg:items-end justify-between gap-6 mb-2 sm:mb-4">
+            <div class="flex flex-col gap-3 w-full max-w-xs sm:max-w-sm">
+                <button id="btnOpenSetup" class="m-btn m-btn-crimson py-3.5 px-6 rounded-lg text-base sm:text-lg flex items-center justify-between">
+                    <span>⚔️ SAVAŞA BAŞLA</span>
+                    <span class="text-xs font-sans opacity-85">Özel Savaş</span>
+                </button>
+                <button id="btnQuickSkirmish" class="m-btn m-btn-emerald py-3 px-6 rounded-lg text-sm sm:text-base flex items-center justify-between">
+                    <span>🐔 HIZLI ÇARPIŞMA</span>
+                    <span class="text-xs font-sans text-cyan-200">Hayvancıkcıklar vs Vlandiya</span>
+                </button>
+                <button id="btnOpenEncyclopedia" class="m-btn py-3 px-6 rounded-lg text-sm sm:text-base flex items-center justify-between">
+                    <span>📜 BİRLİK ANSİKLOPEDİSİ</span>
+                    <span class="text-xs font-sans text-amber-400">3 Ülke • 16 Birlik</span>
+                </button>
+                <button id="btnOpenSettings" class="m-btn py-3 px-6 rounded-lg text-sm sm:text-base flex items-center justify-between">
+                    <span>⚙️ AYARLAR</span>
+                    <span class="text-xs font-sans text-amber-400">Grafik, Ses & Kamera</span>
+                </button>
+            </div>
+
+            <!-- Kontroller Özeti -->
+            <div class="m-panel p-4 max-w-lg text-xs text-stone-300 hidden sm:block">
+                <div class="font-medieval text-amber-400 font-bold mb-2 border-b border-amber-800/60 pb-1 flex justify-between">
+                    <span>SAVAŞ MEYDANI KONTROLLERİ</span>
+                    <span class="text-amber-200">MİRBAÇLORD v2.0</span>
+                </div>
+                <div class="grid grid-cols-2 gap-x-5 gap-y-1.5">
+                    <div><span class="text-amber-300 font-bold">WASD / Oklar:</span> Hareket / Uçuş</div>
+                    <div><span class="text-amber-300 font-bold">Fare / Sürükle:</span> Bakış & Nişan</div>
+                    <div><span class="text-amber-300 font-bold">Sol Tık:</span> Saldır / Ok / Kaya Bırak</div>
+                    <div><span class="text-amber-300 font-bold">Sağ Tık:</span> Kalkan Blok / Yakınlaştır</div>
+                    <div><span class="text-amber-300 font-bold">TAB / Q / Tıkla:</span> Asker Seç & Geç</div>
+                    <div><span class="text-amber-300 font-bold">V Tuşu:</span> Serbest İzleyici Kamerası</div>
+                    <div><span class="text-amber-300 font-bold">1-4 / F1-F4:</span> Grup & Taktik Emirler</div>
+                    <div><span class="text-amber-300 font-bold">E Tuşu:</span> Lider Kükremesi (+%25 Moral)</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 2. ORDU KURULUMU (ARMY SETUP - MAX 120 PER UNIT) ==================== -->
+    <div id="setupModal" class="fixed inset-0 z-40 hidden items-center justify-center p-2 sm:p-5 bg-black/80 backdrop-blur-sm">
+        <div class="m-panel w-full max-w-6xl max-h-[94vh] flex flex-col overflow-hidden">
+            <!-- Header -->
+            <div class="flex items-center justify-between px-4 sm:px-6 py-3 border-b border-amber-800/70 bg-black/50">
+                <div>
+                    <h2 class="font-medieval text-lg sm:text-2xl font-bold text-amber-400">⚔️ MİRBAÇLORD — ÖZEL SAVAŞ & ORDU KURULUMU</h2>
+                    <p class="text-[11px] text-stone-400">Her asker türünden <span class="text-amber-300 font-bold">0 ile 120 arası</span> birlik seçebilirsin.</p>
+                </div>
+                <button id="btnCloseSetup" class="text-stone-400 hover:text-white text-2xl font-bold px-2">✕</button>
+            </div>
+
+            <!-- Body -->
+            <div class="p-3 sm:p-5 overflow-y-auto grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+                <!-- Oyuncu Ordusu -->
+                <div class="bg-black/45 border border-sky-700/60 rounded-lg p-3.5 flex flex-col">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                        <span class="font-medieval text-base sm:text-lg font-bold text-sky-400">🛡️ SENİN ORDUN (MAVİ SANCAK)</span>
+                        <span id="playerTotalCount" class="px-2.5 py-0.5 rounded bg-sky-950 border border-sky-500 text-sky-200 text-xs font-bold">30 Asker</span>
+                    </div>
+                    <select id="playerFactionSelect" class="w-full bg-stone-900 border border-sky-700/70 rounded p-2 text-amber-100 font-semibold text-sm mb-2.5 focus:outline-none">
+                        <option value="hayvanciklar">🐔 Hayvancıkcıklar (Elmas Kılıçlı Tavuk, Fil, Ayı, Kurt, Kartal, Aslan)</option>
+                        <option value="vlandiya">🦁 Vlandiya (Ağır Şövalyeler & Zırh Delici Arbaletçiler)</option>
+                        <option value="imparatorluk">🦅 İmparatorluk (Seçkin Katafrakt, Lejyoner & Bucellarii)</option>
+                    </select>
+                    <div class="flex gap-1.5 mb-2.5">
+                        <button data-preset="zero" data-side="player" class="preset-btn flex-1 bg-stone-800 hover:bg-stone-700 text-stone-300 text-[11px] py-1 rounded border border-stone-600">Sıfırla (0)</button>
+                        <button data-preset="balanced" data-side="player" class="preset-btn flex-1 bg-stone-800 hover:bg-stone-700 text-amber-200 text-[11px] py-1 rounded border border-amber-700/60">Dengeli Ordu</button>
+                        <button data-preset="max120" data-side="player" class="preset-btn flex-1 bg-sky-950 hover:bg-sky-900 text-sky-200 text-[11px] py-1 rounded border border-sky-600 font-bold">Tam Kapasite (120/Tür)</button>
+                    </div>
+                    <div id="playerRosterList" class="space-y-2 max-h-64 overflow-y-auto pr-1"></div>
+                </div>
+
+                <!-- Düşman Ordusu -->
+                <div class="bg-black/45 border border-red-700/60 rounded-lg p-3.5 flex flex-col">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                        <span class="font-medieval text-base sm:text-lg font-bold text-red-400">🔥 DÜŞMAN ORDUSU (KIZIL SANCAK)</span>
+                        <span id="enemyTotalCount" class="px-2.5 py-0.5 rounded bg-red-950 border border-red-500 text-red-200 text-xs font-bold">30 Asker</span>
+                    </div>
+                    <select id="enemyFactionSelect" class="w-full bg-stone-900 border border-red-700/70 rounded p-2 text-amber-100 font-semibold text-sm mb-2.5 focus:outline-none">
+                        <option value="vlandiya">🦁 Vlandiya (Ağır Şövalyeler & Zırh Delici Arbaletçiler)</option>
+                        <option value="imparatorluk">🦅 İmparatorluk (Seçkin Katafrakt, Lejyoner & Bucellarii)</option>
+                        <option value="hayvanciklar">🐔 Hayvancıkcıklar (Elmas Kılıçlı Tavuk, Fil, Ayı, Kurt, Kartal, Aslan)</option>
+                    </select>
+                    <div class="flex gap-1.5 mb-2.5">
+                        <button data-preset="zero" data-side="enemy" class="preset-btn flex-1 bg-stone-800 hover:bg-stone-700 text-stone-300 text-[11px] py-1 rounded border border-stone-600">Sıfırla (0)</button>
+                        <button data-preset="balanced" data-side="enemy" class="preset-btn flex-1 bg-stone-800 hover:bg-stone-700 text-amber-200 text-[11px] py-1 rounded border border-amber-700/60">Dengeli Ordu</button>
+                        <button data-preset="max120" data-side="enemy" class="preset-btn flex-1 bg-red-950 hover:bg-red-900 text-red-200 text-[11px] py-1 rounded border border-red-600 font-bold">Tam Kapasite (120/Tür)</button>
+                    </div>
+                    <div id="enemyRosterList" class="space-y-2 max-h-64 overflow-y-auto pr-1"></div>
+                </div>
+
+                <!-- Savaş Alanı ve Oynanış Seçenekleri -->
+                <div class="lg:col-span-2 bg-black/45 border border-amber-800/50 rounded-lg p-3.5 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs text-amber-300 font-semibold mb-1">Başlangıç Modu</label>
+                        <select id="playModeSelect" class="w-full bg-stone-900 border border-stone-700 rounded p-2 text-xs sm:text-sm text-white">
+                            <option value="control">⚔️ Asker Kontrolü (Savaşta İstenen Askere Geçilir)</option>
+                            <option value="spectate">🎥 Sadece Maçı İzle (Serbest Kamera)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-amber-300 font-semibold mb-1">Savaş Haritası</label>
+                        <select id="mapSelect" class="w-full bg-stone-900 border border-stone-700 rounded p-2 text-xs sm:text-sm text-white">
+                            <option value="valley">🌿 Yeşil Vadi & Nehir Kıyısı</option>
+                            <option value="empire">🏛️ İmparatorluk Ovası & Harabeler</option>
+                            <option value="canyon">🏜️ Kızıl Kanyon Gün Batımı</option>
+                        </select>
+                    </div>
+                    <div class="flex flex-col justify-end">
+                        <div class="text-[11px] text-amber-200/80 bg-amber-950/40 border border-amber-800/40 rounded p-2 text-center">
+                            Toplam Birlik Kapasitesi: <span id="grandTotalUnits" class="font-bold text-amber-300">60</span> Savaşçı
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="px-5 py-3 border-t border-amber-800/70 bg-black/60 flex justify-between items-center">
+                <button id="btnCancelSetup" class="m-btn px-5 py-2 rounded text-sm">Geri Dön</button>
+                <button id="btnStartCustomBattle" class="m-btn m-btn-crimson px-8 py-2.5 rounded text-base">
+                    ⚔️ SAVAŞ MEYDANINA ÇIK!
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 3. AYARLAR MODALI (SETTINGS) ==================== -->
+    <div id="settingsModal" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div class="m-panel w-full max-w-lg overflow-hidden">
+            <div class="flex items-center justify-between px-5 py-3.5 border-b border-amber-800/70 bg-black/50">
+                <h2 class="font-medieval text-xl font-bold text-amber-400">⚙️ MİRBAÇLORD AYARLARI</h2>
+                <button id="btnCloseSettings" class="text-stone-400 hover:text-white text-xl font-bold px-2">✕</button>
+            </div>
+            <div class="p-5 space-y-4 text-sm">
+                <div>
+                    <label class="block text-amber-200 font-semibold mb-1">Grafik Kalitesi</label>
+                    <select id="optGraphics" class="w-full bg-stone-900 border border-amber-700/60 rounded p-2.5 text-white">
+                        <option value="low">Düşük (Maksimum FPS — 720+ Birlik İçin Önerilir)</option>
+                        <option value="medium">Orta (Dengeli Gölgeler & Efektler)</option>
+                        <option value="high" selected>Yüksek (Dinamik Güneş Gölgeleri & Parçacıklar)</option>
+                        <option value="ultra">Ultra (2048px Yumuşak Gölgeler & Tam Detay)</option>
+                    </select>
+                </div>
+                <div>
+                    <div class="flex justify-between text-amber-200 font-semibold mb-1">
+                        <span>Savaş Ses Efektleri</span>
+                        <span id="lblVolume">75%</span>
+                    </div>
+                    <input id="optVolume" type="range" min="0" max="100" value="75" class="w-full">
+                </div>
+                <div>
+                    <div class="flex justify-between text-amber-200 font-semibold mb-1">
+                        <span>Kamera Dönüş Hassasiyeti</span>
+                        <span id="lblSensitivity">1.0x</span>
+                    </div>
+                    <input id="optSensitivity" type="range" min="3" max="25" value="10" class="w-full">
+                </div>
+                <div class="grid grid-cols-2 gap-3 pt-1">
+                    <label class="flex items-center gap-2 bg-stone-900/90 border border-stone-700 p-2.5 rounded cursor-pointer">
+                        <input id="optDamageNums" type="checkbox" checked class="w-4 h-4 accent-amber-500">
+                        <span class="text-xs font-semibold text-stone-200">Hasar Sayıları</span>
+                    </label>
+                    <label class="flex items-center gap-2 bg-stone-900/90 border border-stone-700 p-2.5 rounded cursor-pointer">
+                        <input id="optParticles" type="checkbox" checked class="w-4 h-4 accent-amber-500">
+                        <span class="text-xs font-semibold text-stone-200">Kıvılcım & Kanat Efektleri</span>
+                    </label>
+                </div>
+            </div>
+            <div class="px-5 py-3 border-t border-amber-800/70 bg-black/60 flex justify-end">
+                <button id="btnSaveSettings" class="m-btn m-btn-crimson px-6 py-2 rounded text-sm">Ayarları Kaydet</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 4. BİRLİK ANSİKLOPEDİSİ ==================== -->
+    <div id="encyclopediaModal" class="fixed inset-0 z-40 hidden items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-sm">
+        <div class="m-panel w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden">
+            <div class="flex items-center justify-between px-5 py-3.5 border-b border-amber-800/70 bg-black/50">
+                <h2 class="font-medieval text-lg sm:text-2xl font-bold text-amber-400">📜 MİRBAÇLORD KRALLIKLAR ANSİKLOPEDİSİ</h2>
+                <button id="btnCloseEncyclopedia" class="text-stone-400 hover:text-white text-xl font-bold px-2">✕</button>
+            </div>
+            <div class="flex gap-2 px-5 pt-3 bg-black/40 border-b border-stone-800 overflow-x-auto">
+                <button class="ency-tab m-btn px-4 py-2 rounded-t text-xs sm:text-sm tab-selected whitespace-nowrap" data-faction="hayvanciklar">🐔 Hayvancıkcıklar</button>
+                <button class="ency-tab m-btn px-4 py-2 rounded-t text-xs sm:text-sm whitespace-nowrap" data-faction="vlandiya">🦁 Vlandiya</button>
+                <button class="ency-tab m-btn px-4 py-2 rounded-t text-xs sm:text-sm whitespace-nowrap" data-faction="imparatorluk">🦅 İmparatorluk</button>
+            </div>
+            <div id="encyclopediaBody" class="p-4 sm:p-5 overflow-y-auto space-y-4"></div>
+        </div>
+    </div>
+
+    <!-- ==================== 5. SAVAŞ İÇİ HUD (BANNERLORD TARZI) ==================== -->
+    <div id="battleHud" class="fixed inset-0 z-20 pointer-events-none hidden">
+        <!-- Üst Güç Dengesi Çubuğu -->
+        <div class="w-full max-w-3xl mx-auto pt-2.5 px-3">
+            <div class="m-panel px-4 py-2 pointer-events-auto">
+                <div class="flex items-center justify-between text-xs sm:text-sm font-bold mb-1">
+                    <div class="flex items-center gap-2 text-sky-400">
+                        <span id="hudPlayerName">HAYVANCIKCIKLAR</span>
+                        <span id="hudPlayerAlive" class="px-2 py-0.5 bg-sky-950 border border-sky-500 rounded text-white">0</span>
+                    </div>
+                    <div class="font-medieval text-amber-300 text-xs sm:text-sm tracking-widest">MİRBAÇLORD</div>
+                    <div class="flex items-center gap-2 text-red-400">
+                        <span id="hudEnemyAlive" class="px-2 py-0.5 bg-red-950 border border-red-500 rounded text-white">0</span>
+                        <span id="hudEnemyName">VLANDİYA</span>
+                    </div>
+                </div>
+                <div class="w-full h-3 bg-stone-950 rounded-full overflow-hidden border border-amber-700/70 flex">
+                    <div id="powerBarBlue" class="h-full bg-gradient-to-r from-sky-600 to-sky-400 transition-all duration-200" style="width: 50%"></div>
+                    <div id="powerBarRed" class="h-full bg-gradient-to-l from-red-600 to-red-400 transition-all duration-200" style="width: 50%"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sağ Üst: Kamera / Asker Seçimi / Radar / Kill Feed -->
+        <div class="fixed top-2.5 right-3 flex flex-col items-end gap-2 pointer-events-auto">
+            <div class="flex flex-wrap justify-end gap-1.5">
+                <button id="btnToggleSpectate" class="m-btn px-2.5 py-1.5 rounded text-xs" title="V Tuşu">
+                    🎥 <span id="lblSpectateBtn">İzleyici Modu</span>
+                </button>
+                <button id="btnNextSoldier" class="m-btn px-2.5 py-1.5 rounded text-xs" title="TAB veya Q Tuşu">
+                    🔄 Asker Değiş
+                </button>
+                <button id="btnExitBattle" class="m-btn px-2.5 py-1.5 rounded text-xs text-red-300">
+                    🏳️ Çıkış
+                </button>
+            </div>
+            <!-- Taktik Radar -->
+            <div class="m-panel p-1">
+                <canvas id="radarCanvas" width="136" height="136" class="rounded bg-stone-950"></canvas>
+            </div>
+            <!-- Sağ Üst Ölüm Akışı (Kill Feed) -->
+            <div id="killFeedBox" class="w-60 sm:w-72 space-y-1 pointer-events-none text-[11px]"></div>
+        </div>
+
+        <!-- Nişangah (Crosshair) -->
+        <div id="crosshair" class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-6 h-6 pointer-events-none hidden">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#f6d365" stroke-width="2">
+                <circle cx="12" cy="12" r="8" stroke-opacity="0.8"/>
+                <circle cx="12" cy="12" r="1.5" fill="#f6d365"/>
+            </svg>
+        </div>
+
+        <!-- Sol Alt: Bannerlord Grup & Taktik Emirler (1-4 & F1-F4) -->
+        <div class="fixed bottom-3 left-3 pointer-events-auto flex flex-col gap-1.5 max-w-[92vw]">
+            <div class="flex flex-wrap items-center gap-1.5 bg-black/75 px-2.5 py-1 rounded border border-amber-800/60 w-fit text-[11px]">
+                <span class="font-medieval text-amber-300 font-bold">GRUP:</span>
+                <button data-group="all" class="grp-btn px-2 py-0.5 rounded bg-amber-900/80 text-white font-bold border border-amber-400">[1] Tümü</button>
+                <button data-group="infantry" class="grp-btn px-2 py-0.5 rounded bg-stone-800 text-stone-300 border border-stone-600">[2] Piyade</button>
+                <button data-group="ranged" class="grp-btn px-2 py-0.5 rounded bg-stone-800 text-stone-300 border border-stone-600">[3] Menzilli</button>
+                <button data-group="cavalry" class="grp-btn px-2 py-0.5 rounded bg-stone-800 text-stone-300 border border-stone-600">[4] Süvari/Hava</button>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+                <button data-tactic="charge" class="tac-btn m-btn px-2.5 py-1.5 rounded text-xs border-amber-400">[F1] ⚔️ Hücum</button>
+                <button data-tactic="follow" class="tac-btn m-btn px-2.5 py-1.5 rounded text-xs">[F2] 🚩 Takip Et</button>
+                <button data-tactic="hold" class="tac-btn m-btn px-2.5 py-1.5 rounded text-xs">[F3] 📍 Mevziyi Koru</button>
+                <button data-tactic="shieldwall" class="tac-btn m-btn px-2.5 py-1.5 rounded text-xs">[F4] 🛡️ Kalkan Duvarı</button>
+            </div>
+        </div>
+
+        <!-- Sağ Alt: Kontrol Edilen Asker Durumu -->
+        <div id="soldierPanel" class="fixed bottom-3 right-3 pointer-events-auto m-panel p-3 w-64 sm:w-72">
+            <div class="flex items-center justify-between gap-1 mb-1">
+                <span id="hudUnitName" class="font-medieval text-sm font-bold text-amber-300 truncate">Elmas Kılıçlı Lider Tavuk</span>
+                <span id="hudUnitRole" class="text-[10px] px-1.5 py-0.5 rounded bg-amber-950 border border-amber-600 text-amber-200 shrink-0">LİDER</span>
+            </div>
+            <div class="text-[11px] text-stone-300 flex justify-between mb-1.5">
+                <span id="hudUnitWeapon" class="truncate">Elmas Kılıç</span>
+                <span id="hudUnitKills" class="text-amber-300 font-bold ml-2">Leş: 0</span>
+            </div>
+            <!-- Can Çubuğu -->
+            <div class="w-full h-3.5 bg-stone-950 rounded overflow-hidden border border-stone-700 relative mb-1.5">
+                <div id="hudUnitHpBar" class="h-full bg-gradient-to-r from-emerald-600 to-emerald-400 transition-all duration-150" style="width: 100%"></div>
+                <span id="hudUnitHpText" class="absolute inset-0 flex items-center justify-center text-[10px] font-bold text-white drop-shadow">340 / 340</span>
+            </div>
+            <div id="hudUnitHint" class="text-[10px] text-cyan-300 bg-cyan-950/50 border border-cyan-800/50 rounded px-2 py-1 text-center">
+                Sol Tık: Saldır | Sağ Tık: Blok | E: Kükreme | Tıkla: Asker Seç
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 6. SAVAŞ SONU EKRANI ==================== -->
+    <div id="victoryModal" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div class="m-panel w-full max-w-xl p-6 text-center">
+            <div class="inline-block px-3 py-1 rounded text-xs font-bold tracking-widest uppercase mb-2 bg-amber-950 text-amber-300 border border-amber-500">
+                MİRBAÇLORD SAVAŞ RAPORU
+            </div>
+            <h2 id="endTitle" class="font-medieval text-3xl sm:text-5xl font-black text-amber-400 mb-2">ZAFER!</h2>
+            <p id="endSubtitle" class="text-stone-300 text-sm mb-5">Düşman ordusu savaş meydanından silindi.</p>
+
+            <div class="grid grid-cols-2 gap-4 bg-black/55 p-4 rounded-lg border border-stone-800 mb-6 text-sm">
+                <div>
+                    <div id="endBlueName" class="text-sky-400 font-bold mb-1">Senin Ordun</div>
+                    <div class="text-stone-300">Hayatta Kalan: <span id="endBlueAlive" class="text-white font-bold">0</span></div>
+                    <div class="text-stone-400">Kayıp: <span id="endBlueDead" class="text-red-400 font-bold">0</span></div>
+                </div>
+                <div>
+                    <div id="endRedName" class="text-red-400 font-bold mb-1">Düşman Ordusu</div>
+                    <div class="text-stone-300">Hayatta Kalan: <span id="endRedAlive" class="text-white font-bold">0</span></div>
+                    <div class="text-stone-400">Kayıp: <span id="endRedDead" class="text-red-400 font-bold">0</span></div>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap justify-center gap-3">
+                <button id="btnReplaySame" class="m-btn m-btn-crimson px-6 py-2.5 rounded text-sm">🔄 Aynı Savaşı Tekrarla</button>
+                <button id="btnBackToSetup" class="m-btn px-5 py-2.5 rounded text-sm">⚔️ Yeni Ordu Kur</button>
+                <button id="btnBackToMain" class="m-btn px-5 py-2.5 rounded text-sm">🏰 Ana Menü</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    /**
+     * ============================================================================
+     * MİRBAÇLORD — 3D ORTA ÇAĞ & HAYVANCIKCIKLAR SAVAŞ SİMÜLATÖRÜ
+     * Yüksek Kapasiteli (Birim Başına Max 120 Asker) Tek Dosya Oyun Motoru
+     * ============================================================================
+     */
+
+    const MAX_PER_UNIT = 120;
+
+    // -------------------- 1. WEB AUDIO SES MOTORU --------------------
+    class MirbacSound {
+        constructor() {
+            this.ctx = null;
+            this.volume = 0.75;
+        }
+        unlock() {
+            if (!this.ctx) {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx) this.ctx = new AudioCtx();
+            }
+            if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+        }
+        playClash() {
+            if (!this.ctx || this.volume <= 0.01) return;
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(820 + Math.random() * 550, now);
+            osc.frequency.exponentialRampToValueAtTime(160, now + 0.13);
+            gain.gain.setValueAtTime(0.14 * this.volume, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.14);
+        }
+        playBow() {
+            if (!this.ctx || this.volume <= 0.01) return;
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(440, now);
+            osc.frequency.exponentialRampToValueAtTime(105, now + 0.11);
+            gain.gain.setValueAtTime(0.11 * this.volume, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.12);
+        }
+        playHorn() {
+            if (!this.ctx || this.volume <= 0.01) return;
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(110, now);
+            osc.frequency.linearRampToValueAtTime(146.8, now + 0.35);
+            osc.frequency.linearRampToValueAtTime(130.8, now + 1.15);
+            gain.gain.setValueAtTime(0.01, now);
+            gain.gain.linearRampToValueAtTime(0.2 * this.volume, now + 0.18);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 1.2);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 1.25);
+        }
+        playRoar() {
+            if (!this.ctx || this.volume <= 0.01) return;
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(165, now);
+            osc.frequency.exponentialRampToValueAtTime(58, now + 0.65);
+            gain.gain.setValueAtTime(0.22 * this.volume, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.7);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.72);
+        }
+        playBoulderImpact() {
+            if (!this.ctx || this.volume <= 0.01) return;
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(92, now);
+            osc.frequency.exponentialRampToValueAtTime(26, now + 0.28);
+            gain.gain.setValueAtTime(0.22 * this.volume, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.3);
+        }
+    }
+    const audio = new MirbacSound();
+
+    // -------------------- 2. ÜLKELER & ASKER AĞAÇLARI --------------------
+    const FACTIONS = {
+        vlandiya: {
+            id: 'vlandiya',
+            name: 'Vlandiya',
+            fullTitle: 'Vlandiya Feodal Krallığı',
+            primaryColor: 0xb91c1c,
+            secondaryColor: 0xf59e0b,
+            lore: 'Batı Avrupa feodal krallıklarını (özellikle Normanları) temsil eder. Oyunun en güçlü ağır şok süvari birliklerine, süvari durdurucu kargıcılarına ve zırh delici arbaletçilerine sahiptir.',
+            units: [
+                {
+                    id: 'vlandiya_sancak',
+                    name: 'Vlandiya Sancak Şövalyesi',
+                    role: 'Ağır Şok Süvarisi',
+                    group: 'cavalry',
+                    weapon: 'Şövalye Kargısı & Kalkan',
+                    hp: 270,
+                    speed: 14.8,
+                    damage: 48,
+                    antiCav: 1.25,
+                    armor: 0.46,
+                    hasShield: true,
+                    range: 3.5,
+                    cooldown: 1.05,
+                    defaultCount: 5,
+                    isLeader: true,
+                    desc: 'Soylu ağacından gelen en güçlü ağır mızraklı süvari. Kalkanı ve zırhlı savaş atıyla düşman hatlarını yarar.'
+                },
+                {
+                    id: 'vlandiya_oncu',
+                    name: 'Vlandiya Öncüsü',
+                    role: 'Hafif Süvari',
+                    group: 'cavalry',
+                    weapon: 'Süvari Mızrağı & Kılıç',
+                    hp: 190,
+                    speed: 16.8,
+                    damage: 33,
+                    antiCav: 1.1,
+                    armor: 0.26,
+                    hasShield: true,
+                    range: 3.1,
+                    cooldown: 0.9,
+                    defaultCount: 5,
+                    desc: 'Hızlı akıncı süvari birliği. Kanatlardan dolaşarak düşman okçularını hızla dağıtır.'
+                },
+                {
+                    id: 'vlandiya_cavus',
+                    name: 'Vlandiya Çavuşu',
+                    role: 'Kalkanlı Ağır Piyade',
+                    group: 'infantry',
+                    weapon: 'Ağır Gürz & Üçgen Kalkan',
+                    hp: 185,
+                    speed: 7.7,
+                    damage: 29,
+                    antiCav: 1.05,
+                    armor: 0.44,
+                    hasShield: true,
+                    range: 2.3,
+                    cooldown: 0.88,
+                    defaultCount: 8,
+                    desc: 'Kalkanlı ve son derece dayanıklı ön hat piyadesi. Zırhlı hedeflere karşı gürz kullanır.'
+                },
+                {
+                    id: 'vlandiya_kargici',
+                    name: 'Vlandiya Kargıcısı',
+                    role: 'Süvari Durdurucu',
+                    group: 'infantry',
+                    weapon: 'Uzun Piyade Kargısı',
+                    hp: 155,
+                    speed: 7.9,
+                    damage: 28,
+                    antiCav: 2.4,
+                    armor: 0.30,
+                    hasShield: false,
+                    range: 4.3,
+                    cooldown: 1.0,
+                    defaultCount: 6,
+                    desc: 'Uzun kargılarıyla süvari hücumlarını durduran ve atlı birliklere 2.4x yıkıcı hasar veren uzman piyade.'
+                },
+                {
+                    id: 'vlandiya_keskin',
+                    name: 'Vlandiya Keskin Nişancısı',
+                    role: 'Zırh Delici Arbaletçi',
+                    group: 'ranged',
+                    weapon: 'Ağır Arbalet & Pavise Kalkan',
+                    hp: 140,
+                    speed: 7.3,
+                    damage: 46,
+                    antiCav: 1.1,
+                    armor: 0.26,
+                    hasShield: true,
+                    range: 54,
+                    cooldown: 2.35,
+                    projType: 'bolt',
+                    defaultCount: 6,
+                    desc: 'Uzun menzilli ve yüksek zırh delici arbalet kullanır. Sırtındaki kalkan onu oklara karşı korur.'
+                }
+            ]
+        },
+        imparatorluk: {
+            id: 'imparatorluk',
+            name: 'İmparatorluk',
+            fullTitle: 'Kalradya İmparatorluğu (Kuzey, Güney & Batı)',
+            primaryColor: 0x6d28d9,
+            secondaryColor: 0xfbbf24,
+            lore: 'Geç Roma ve Bizans İmparatorluğu\'ndan esinlenilmiştir. Üç ayrı gruba bölünmüş olsalar da aynı seçkin asker ağacını kullanır. Dengeli ve çok yönlü bir orduları vardır.',
+            units: [
+                {
+                    id: 'imp_katafrakt',
+                    name: 'İmparatorluk Seçkin Katafraktı',
+                    role: 'Baştan Aşağı Zırhlı Süvari',
+                    group: 'cavalry',
+                    weapon: 'Kontos Mızrağı & Spatha',
+                    hp: 290,
+                    speed: 14.0,
+                    damage: 45,
+                    antiCav: 1.15,
+                    armor: 0.54,
+                    hasShield: false,
+                    range: 3.6,
+                    cooldown: 1.08,
+                    defaultCount: 5,
+                    isLeader: true,
+                    desc: 'Hem atı hem binicisi baştan aşağı pullu zırhla kaplı efsanevi şok süvarisi.'
+                },
+                {
+                    id: 'imp_bucellarii',
+                    name: 'İmparatorluk Bucellarii',
+                    role: 'Atlı Okçu',
+                    group: 'cavalry',
+                    weapon: 'Kompozit Süvari Yayı',
+                    hp: 180,
+                    speed: 16.0,
+                    damage: 27,
+                    antiCav: 1.0,
+                    armor: 0.28,
+                    hasShield: false,
+                    range: 44,
+                    cooldown: 1.5,
+                    projType: 'arrow',
+                    isHorseArcher: true,
+                    defaultCount: 5,
+                    desc: 'Düşman etrafında daireler çizerek hareket halinde ok yağdıran elit İmparatorluk atlı okçusu.'
+                },
+                {
+                    id: 'imp_lejyoner',
+                    name: 'İmparatorluk Lejyoneri',
+                    role: 'Kalkan Duvarı Piyadesi',
+                    group: 'infantry',
+                    weapon: 'Spatha Kılıcı & Scutum Kalkan',
+                    hp: 195,
+                    speed: 7.6,
+                    damage: 30,
+                    antiCav: 1.1,
+                    armor: 0.46,
+                    hasShield: true,
+                    range: 2.3,
+                    cooldown: 0.84,
+                    defaultCount: 8,
+                    desc: 'Oyunun en iyi kalkan duvarı ve yakın dövüş piyadelerinden biri. Disiplinli ve sarsılmazdır.'
+                },
+                {
+                    id: 'imp_menavlion',
+                    name: 'İmparatorluk Seçkin Menavlioncusu',
+                    role: 'Çift Elli Gönderli Piyade',
+                    group: 'infantry',
+                    weapon: 'Ağır Çift Elli Menavlion',
+                    hp: 170,
+                    speed: 8.2,
+                    damage: 42,
+                    antiCav: 2.15,
+                    armor: 0.35,
+                    hasShield: false,
+                    range: 3.7,
+                    cooldown: 0.98,
+                    defaultCount: 6,
+                    desc: 'Çift elli ağır gönderli silahı ile hem süvarileri biçer hem ağır zırhları paramparça eder.'
+                },
+                {
+                    id: 'imp_palatin',
+                    name: 'İmparatorluk Palatin Muhafızı',
+                    role: 'Zırhlı Saray Okçusu',
+                    group: 'ranged',
+                    weapon: 'İmparatorluk Uzun Yayı & Kılıç',
+                    hp: 150,
+                    speed: 7.7,
+                    damage: 32,
+                    antiCav: 1.0,
+                    armor: 0.32,
+                    hasShield: false,
+                    range: 50,
+                    cooldown: 1.4,
+                    projType: 'arrow',
+                    defaultCount: 6,
+                    desc: 'Zırhlı yapısıyla ok yağmuru yağdıran ve yakın dövüşte de geri adım atmayan seçkin okçu.'
+                }
+            ]
+        },
+        hayvanciklar: {
+            id: 'hayvanciklar',
+            name: 'Hayvancıkcıklar',
+            fullTitle: 'Hayvancıkcıklar Konfederasyonu',
+            primaryColor: 0x059669,
+            secondaryColor: 0x38bdf8,
+            lore: 'Elmas kılıçlı Yüce Lider Tavuk önderliğinde savaş meydanına inen efsanevi hayvan ordusu! Dev kalkanlı Filler, okçu Ayılar, hızlı Kurt süvarileri, gökten taş bırakan Kartallar ve kükreyen Aslanlardan oluşur.',
+            units: [
+                {
+                    id: 'hayvan_tavuk',
+                    name: 'Elmas Kılıçlı Lider Tavuk',
+                    role: 'Yüce Lider',
+                    group: 'infantry',
+                    weapon: 'Parlayan Elmas Kılıç',
+                    hp: 360,
+                    speed: 10.6,
+                    damage: 56,
+                    antiCav: 1.45,
+                    armor: 0.46,
+                    hasShield: false,
+                    range: 2.9,
+                    cooldown: 0.62,
+                    defaultCount: 1,
+                    isLeader: true,
+                    desc: 'Altın tacı ve parlayan Elmas Kılıcı ile ordunun başkomutanı! Çok seri saldırır ve çevresine moral verir.'
+                },
+                {
+                    id: 'hayvan_aslan',
+                    name: 'Aslan (Yardımcı Lider)',
+                    role: 'Yardımcı Lider',
+                    group: 'infantry',
+                    weapon: 'Kraliyet Pençesi & Kükreme',
+                    hp: 295,
+                    speed: 11.6,
+                    damage: 46,
+                    antiCav: 1.35,
+                    armor: 0.40,
+                    hasShield: false,
+                    range: 3.0,
+                    cooldown: 0.76,
+                    defaultCount: 3,
+                    isSubLeader: true,
+                    desc: 'Görkemli yelesi ve güçlü pençeleriyle düşman hatlarını parçalayan yardımcı lider.'
+                },
+                {
+                    id: 'hayvan_fil',
+                    name: 'Fil (Kalkanlı Birlik)',
+                    role: 'Dev Kalkanlı Tank',
+                    group: 'infantry',
+                    weapon: 'Dev Kule Kalkanı & Hortum Darbesi',
+                    hp: 450,
+                    speed: 6.4,
+                    damage: 40,
+                    antiCav: 1.65,
+                    armor: 0.60,
+                    hasShield: true,
+                    range: 3.5,
+                    cooldown: 1.2,
+                    defaultCount: 6,
+                    scale: 1.42,
+                    desc: 'Önünde dev zırhlı kalkan taşıyan savaş fili. Okları durdurur, düşmanları geri savurur.'
+                },
+                {
+                    id: 'hayvan_ayi',
+                    name: 'Ayı (Okçu)',
+                    role: 'Ağır Okçu',
+                    group: 'ranged',
+                    weapon: 'Dev Bozayı Savaş Yayı',
+                    hp: 220,
+                    speed: 7.5,
+                    damage: 41,
+                    antiCav: 1.1,
+                    armor: 0.34,
+                    hasShield: false,
+                    range: 52,
+                    cooldown: 1.48,
+                    projType: 'arrow',
+                    defaultCount: 7,
+                    scale: 1.14,
+                    desc: 'İki ayağı üzerinde duran güçlü bozayılar, dev yaylarıyla ağır zırh delen oklar fırlatır.'
+                },
+                {
+                    id: 'hayvan_kurt',
+                    name: 'Kurt (Süvari)',
+                    role: 'Hızlı Akıncı Süvari',
+                    group: 'cavalry',
+                    weapon: 'Gümüş Diş & Kurt Binicisi',
+                    hp: 205,
+                    speed: 17.5,
+                    damage: 38,
+                    antiCav: 1.2,
+                    armor: 0.30,
+                    hasShield: false,
+                    range: 3.1,
+                    cooldown: 0.8,
+                    defaultCount: 7,
+                    desc: 'Savaş meydanının en hızlı süvarisi! Keskin dişleri ve hızıyla düşman arka hatlarını dağıtır.'
+                },
+                {
+                    id: 'hayvan_kartal',
+                    name: 'Kartal (Havadan Taş Atıcı)',
+                    role: 'Hava Bombacısı',
+                    group: 'cavalry',
+                    weapon: 'Gökyüzü Kaya Bombardımanı',
+                    hp: 165,
+                    speed: 16.5,
+                    damage: 52,
+                    antiCav: 1.25,
+                    armor: 0.16,
+                    hasShield: false,
+                    range: 22,
+                    cooldown: 2.2,
+                    projType: 'rock',
+                    isFlying: true,
+                    defaultCount: 6,
+                    desc: 'Savaş alanının üzerinde süzülür ve düşman birliklerinin tepesine ağır kayalar bırakır!'
+                }
+            ]
+        }
+    };
+
+    // -------------------- 3. OYUN DURUMU VE AYARLAR --------------------
+    const state = {
+        mode: 'menu', // 'menu', 'battle', 'ended'
+        playMode: 'control', // 'control' or 'spectate'
+        mapId: 'valley',
+        playerFaction: 'hayvanciklar',
+        enemyFaction: 'vlandiya',
+        counts: { player: {}, enemy: {} },
+        settings: {
+            graphics: 'high',
+            volume: 0.75,
+            sensitivity: 1.0,
+            showDamageNums: true,
+            particles: true
+        },
+        selectedGroup: 'all', // 'all', 'infantry', 'ranged', 'cavalry'
+        tactic: 'charge',     // 'charge', 'follow', 'hold', 'shieldwall'
+        units: [],
+        projectiles: [],
+        particles: [],
+        controlledUnit: null,
+        cameraMode: 'third_person', // 'third_person' or 'free_cam'
+        camYaw: 0,
+        camPitch: 0.28,
+        freeCamPos: new THREE.Vector3(0, 36, 75),
+        keys: {},
+        mouseLeft: false,
+        mouseRight: false,
+        isDragging: false,
+        dragMoved: false,
+        lastMouseX: 0,
+        lastMouseY: 0,
+        battleTime: 0,
+        roarBuffTimer: 0
+    };
+
+    function applyPreset(side, presetType) {
+        const faction = FACTIONS[side === 'player' ? state.playerFaction : state.enemyFaction];
+        state.counts[side] = {};
+        faction.units.forEach(u => {
+            if (presetType === 'zero') state.counts[side][u.id] = 0;
+            else if (presetType === 'max120') state.counts[side][u.id] = MAX_PER_UNIT;
+            else state.counts[side][u.id] = u.defaultCount;
+        });
+    }
+    applyPreset('player', 'balanced');
+    applyPreset('enemy', 'balanced');
+
+    // -------------------- 4. THREE.JS SAHNE & GRAFİK OPTİMİZASYONU --------------------
+    const wrapper = document.getElementById('canvasWrapper');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x88b8dc);
+    scene.fog = new THREE.FogExp2(0x88b8dc, 0.0036);
+
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.5, 550);
+    camera.position.set(0, 30, 75);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    wrapper.appendChild(renderer.domElement);
+
+    const hemiLight = new THREE.HemisphereLight(0xfff8eb, 0x3b4e2b, 0.78);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfff2d6, 1.35);
+    sunLight.position.set(90, 130, 70);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.camera.near = 10;
+    sunLight.shadow.camera.far = 360;
+    const shadowBound = 135;
+    sunLight.shadow.camera.left = -shadowBound;
+    sunLight.shadow.camera.right = shadowBound;
+    sunLight.shadow.camera.top = shadowBound;
+    sunLight.shadow.camera.bottom = -shadowBound;
+    sunLight.shadow.bias = -0.0005;
+    scene.add(sunLight);
+
+    // Arazi Yükseklik Fonksiyonu
+    function getGroundY(x, z) {
+        const d = Math.sqrt(x * x + z * z);
+        const edge = Math.min(1, d / 65);
+        return (Math.sin(x * 0.028) * Math.cos(z * 0.028) * 3.6 + Math.sin(x * 0.07 + z * 0.05) * 0.85) * edge;
+    }
+
+    const worldGroup = new THREE.Group();
+    scene.add(worldGroup);
+
+    function buildBattlefield(mapId = 'valley') {
+        while (worldGroup.children.length > 0) worldGroup.remove(worldGroup.children[0]);
+
+        let skyHex = 0x88b8dc;
+        let groundHex = 0x4b7031;
+        let sunHex = 0xfff2d6;
+
+        if (mapId === 'empire') {
+            skyHex = 0x93c5fd;
+            groundHex = 0x627337;
+            sunHex = 0xfef9c3;
+        } else if (mapId === 'canyon') {
+            skyHex = 0xd97742;
+            groundHex = 0x7c4a27;
+            sunHex = 0xffb36b;
+        }
+
+        scene.background = new THREE.Color(skyHex);
+        scene.fog = new THREE.FogExp2(skyHex, 0.0032);
+        sunLight.color.setHex(sunHex);
+
+        // Geniş Savaş Meydanı (1440+ askeri rahatça alabilecek 460x460 alan)
+        const geo = new THREE.PlaneGeometry(460, 460, 72, 72);
+        geo.rotateX(-Math.PI / 2);
+        const pos = geo.attributes.position;
+        const colors = [];
+        const baseCol = new THREE.Color(groundHex);
+
+        for (let i = 0; i < pos.count; i++) {
+            const x = pos.getX(i);
+            const z = pos.getZ(i);
+            const y = getGroundY(x, z);
+            pos.setY(i, y);
+            const shade = 0.88 + Math.sin(x * 0.12) * 0.07 + Math.cos(z * 0.12) * 0.07;
+            colors.push(baseCol.r * shade, baseCol.g * shade, baseCol.b * shade);
+        }
+        geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+        geo.computeVertexNormals();
+
+        const groundMesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }));
+        groundMesh.receiveShadow = true;
+        worldGroup.add(groundMesh);
+
+        // Çevre Ağaçları, Kayalar & Antik Sütunlar (Sınır çevresinde)
+        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3219, roughness: 0.9 });
+        const leafMat = new THREE.MeshStandardMaterial({ color: mapId === 'canyon' ? 0x854d0e : 0x2d5a27, roughness: 0.85 });
+        const rockMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 });
+        const marbleMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.6 });
+
+        for (let i = 0; i < 64; i++) {
+            const angle = (i / 64) * Math.PI * 2 + Math.random() * 0.15;
+            const r = 115 + Math.random() * 85;
+            const tx = Math.cos(angle) * r;
+            const tz = Math.sin(angle) * r;
+            const ty = getGroundY(tx, tz);
+
+            if (mapId === 'empire' && i % 4 === 0) {
+                const col = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.7, 6.5, 10), marbleMat);
+                col.position.set(tx, ty + 3.25, tz);
+                col.castShadow = true;
+                worldGroup.add(col);
+            } else if (i % 3 === 0) {
+                const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.8 + Math.random() * 2.5, 0), rockMat);
+                rock.position.set(tx, ty + 1, tz);
+                rock.rotation.set(Math.random(), Math.random(), Math.random());
+                rock.castShadow = true;
+                worldGroup.add(rock);
+            } else {
+                const tree = new THREE.Group();
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.55, 3.6, 6), trunkMat);
+                trunk.position.y = 1.8;
+                const fol1 = new THREE.Mesh(new THREE.ConeGeometry(2.5, 4.6, 7), leafMat);
+                fol1.position.y = 4.6;
+                const fol2 = new THREE.Mesh(new THREE.ConeGeometry(1.8, 3.6, 7), leafMat);
+                fol2.position.y = 6.6;
+                tree.add(trunk, fol1, fol2);
+                tree.position.set(tx, ty, tz);
+                const s = 0.9 + Math.random() * 0.6;
+                tree.scale.set(s, s, s);
+                worldGroup.add(tree);
+            }
+        }
+    }
+    buildBattlefield('valley');
+
+    // -------------------- 5. PAYLAŞILAN GEOMETRİ & MATERYAL ÖNBELLEĞİ (120+ ASKER FPS DOSTU) --------------------
+    const MAT_CACHE = {};
+    function getMat(key, colorHex, opts = {}) {
+        if (!MAT_CACHE[key]) {
+            MAT_CACHE[key] = new THREE.MeshStandardMaterial({ color: colorHex, ...opts });
+        }
+        return MAT_CACHE[key];
+    }
+
+    const GEO_CACHE = {
+        unitRing: (() => {
+            const g = new THREE.RingGeometry(0.85, 1.08, 14);
+            g.rotateX(-Math.PI / 2);
+            return g;
+        })(),
+        box1: new THREE.BoxGeometry(1, 1, 1),
+        sphere1: new THREE.SphereGeometry(0.35, 8, 8),
+        cone1: new THREE.ConeGeometry(0.38, 0.55, 7),
+        cyl1: new THREE.CylinderGeometry(0.25, 0.25, 1, 7)
+    };
+
+    function createSoldierMesh(unitDef, team) {
+        const root = new THREE.Group();
+        const faction = FACTIONS[unitDef.factionId];
+        const teamHex = team === 'player' ? 0x2563eb : 0xdc2626;
+
+        const matPrimary = getMat(`prim_${faction.id}`, faction.primaryColor, { roughness: 0.48 });
+        const matGold = getMat(`gold_${faction.id}`, faction.secondaryColor, { metalness: 0.6, roughness: 0.3 });
+        const matSteel = getMat('steel', 0xcbd5e1, { metalness: 0.75, roughness: 0.25 });
+        const matWood = getMat('wood', 0x78350f, { roughness: 0.8 });
+        const matSkin = getMat('skin', 0xf1c27d, { roughness: 0.7 });
+
+        const weaponPivot = new THREE.Group();
+        let leftWing = null;
+        let rightWing = null;
+
+        if (unitDef.id === 'hayvan_tavuk') {
+            // ELMAS KILIÇLI LİDER TAVUK
+            const matWhite = getMat('chicken_white', 0xffffff, { roughness: 0.5 });
+            const matComb = getMat('chicken_comb', 0xef4444, { roughness: 0.4 });
+            const matBeak = getMat('chicken_beak', 0xf59e0b, { roughness: 0.4 });
+            const matDiamond = getMat('diamond_sword', 0x38bdf8, { emissive: 0x0284c7, emissiveIntensity: 0.6, metalness: 0.4, roughness: 0.15 });
+
+            const body = new THREE.Mesh(GEO_CACHE.box1, matWhite);
+            body.scale.set(1.1, 1.15, 1.3);
+            body.position.y = 1.1;
+            body.castShadow = true;
+
+            const head = new THREE.Mesh(GEO_CACHE.box1, matWhite);
+            head.scale.set(0.85, 0.9, 0.85);
+            head.position.set(0, 1.95, 0.35);
+
+            const comb = new THREE.Mesh(GEO_CACHE.box1, matComb);
+            comb.scale.set(0.22, 0.4, 0.6);
+            comb.position.set(0, 2.5, 0.35);
+
+            const crown = new THREE.Mesh(GEO_CACHE.cyl1, matGold);
+            crown.scale.set(1.8, 0.25, 1.8);
+            crown.position.set(0, 2.45, 0.35);
+
+            const beak = new THREE.Mesh(GEO_CACHE.cone1, matBeak);
+            beak.scale.set(0.55, 0.8, 0.55);
+            beak.rotation.x = Math.PI / 2;
+            beak.position.set(0, 1.9, 0.92);
+
+            const legL = new THREE.Mesh(GEO_CACHE.box1, matBeak);
+            legL.scale.set(0.16, 0.6, 0.16);
+            legL.position.set(0.28, 0.3, 0);
+            const legR = legL.clone();
+            legR.position.x = -0.28;
+
+            root.add(body, head, comb, crown, beak, legL, legR);
+
+            // Parlayan Elmas Kılıç
+            weaponPivot.position.set(0.75, 1.25, 0.3);
+            const hilt = new THREE.Mesh(GEO_CACHE.box1, matWood);
+            hilt.scale.set(0.16, 0.45, 0.16);
+            const guard = new THREE.Mesh(GEO_CACHE.box1, matDiamond);
+            guard.scale.set(0.68, 0.16, 0.22);
+            guard.position.y = 0.25;
+            const blade = new THREE.Mesh(GEO_CACHE.box1, matDiamond);
+            blade.scale.set(0.25, 1.7, 0.1);
+            blade.position.y = 1.15;
+            weaponPivot.add(hilt, guard, blade);
+            weaponPivot.rotation.x = 0.35;
+            root.add(weaponPivot);
+
+        } else if (unitDef.id === 'hayvan_fil') {
+            // FİL (KALKANLI BİRLİK)
+            const matEle = getMat('elephant', 0x64748b, { roughness: 0.8 });
+            const matTusk = getMat('tusk', 0xfefce8, { roughness: 0.3 });
+
+            const torso = new THREE.Mesh(GEO_CACHE.box1, matEle);
+            torso.scale.set(2.1, 1.9, 2.8);
+            torso.position.y = 1.6;
+            torso.castShadow = true;
+
+            const head = new THREE.Mesh(GEO_CACHE.box1, matEle);
+            head.scale.set(1.5, 1.4, 1.3);
+            head.position.set(0, 2.0, 1.75);
+
+            const trunk = new THREE.Mesh(GEO_CACHE.cyl1, matEle);
+            trunk.scale.set(0.9, 1.6, 0.9);
+            trunk.position.set(0, 1.35, 2.45);
+            trunk.rotation.x = -0.35;
+
+            const tuskL = new THREE.Mesh(GEO_CACHE.cone1, matTusk);
+            tuskL.scale.set(0.38, 1.8, 0.38);
+            tuskL.position.set(0.45, 1.55, 2.55);
+            tuskL.rotation.x = Math.PI / 2.4;
+            const tuskR = tuskL.clone();
+            tuskR.position.x = -0.45;
+
+            // Dev Kule Kalkanı
+            const shieldFrame = new THREE.Mesh(GEO_CACHE.box1, matGold);
+            shieldFrame.scale.set(2.45, 2.35, 0.24);
+            shieldFrame.position.set(0, 1.65, 2.95);
+            const shieldCore = new THREE.Mesh(GEO_CACHE.box1, matPrimary);
+            shieldCore.scale.set(1.95, 1.85, 0.28);
+            shieldCore.position.set(0, 1.65, 2.96);
+
+            root.add(torso, head, trunk, tuskL, tuskR, shieldFrame, shieldCore);
+
+            [[-0.65, 0.9], [0.65, 0.9], [-0.65, -0.9], [0.65, -0.9]].forEach(([lx, lz]) => {
+                const leg = new THREE.Mesh(GEO_CACHE.cyl1, matEle);
+                leg.scale.set(1.3, 1.1, 1.3);
+                leg.position.set(lx, 0.55, lz);
+                root.add(leg);
+            });
+            weaponPivot.position.set(0, 1.5, 2.4);
+            root.add(weaponPivot);
+
+        } else if (unitDef.id === 'hayvan_ayi') {
+            // AYI (OKÇU)
+            const matBear = getMat('bear_fur', 0x5c3a21, { roughness: 0.85 });
+            const matSnout = getMat('bear_snout', 0x9a6b47, { roughness: 0.7 });
+
+            const body = new THREE.Mesh(GEO_CACHE.box1, matBear);
+            body.scale.set(1.35, 1.75, 1.1);
+            body.position.y = 1.45;
+            body.castShadow = true;
+
+            const head = new THREE.Mesh(GEO_CACHE.box1, matBear);
+            head.scale.set(1.0, 0.95, 0.95);
+            head.position.set(0, 2.65, 0.15);
+
+            const snout = new THREE.Mesh(GEO_CACHE.box1, matSnout);
+            snout.scale.set(0.48, 0.4, 0.45);
+            snout.position.set(0, 2.52, 0.72);
+
+            const legL = new THREE.Mesh(GEO_CACHE.box1, matBear);
+            legL.scale.set(0.42, 0.75, 0.45);
+            legL.position.set(0.38, 0.38, 0);
+            const legR = legL.clone();
+            legR.position.x = -0.38;
+
+            root.add(body, head, snout, legL, legR);
+
+            weaponPivot.position.set(0.65, 1.75, 0.65);
+            const bowArc = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.08, 5, 10, Math.PI), matWood);
+            bowArc.rotation.z = -Math.PI / 2;
+            weaponPivot.add(bowArc);
+            root.add(weaponPivot);
+
+        } else if (unitDef.id === 'hayvan_kurt') {
+            // KURT (SÜVARİ)
+            const matWolf = getMat('wolf_fur', 0x475569, { roughness: 0.75 });
+            const wolfBody = new THREE.Mesh(GEO_CACHE.box1, matWolf);
+            wolfBody.scale.set(0.95, 0.9, 2.1);
+            wolfBody.position.y = 1.05;
+            wolfBody.castShadow = true;
+
+            const wolfHead = new THREE.Mesh(GEO_CACHE.box1, matWolf);
+            wolfHead.scale.set(0.75, 0.72, 0.95);
+            wolfHead.position.set(0, 1.55, 1.25);
+
+            const riderBody = new THREE.Mesh(GEO_CACHE.box1, matPrimary);
+            riderBody.scale.set(0.68, 0.95, 0.5);
+            riderBody.position.set(0, 1.9, -0.05);
+
+            const riderHead = new THREE.Mesh(GEO_CACHE.sphere1, matSteel);
+            riderHead.position.set(0, 2.58, -0.05);
+
+            root.add(wolfBody, wolfHead, riderBody, riderHead);
+            [[-0.32, 0.7], [0.32, 0.7], [-0.32, -0.75], [0.32, -0.75]].forEach(([lx, lz]) => {
+                const leg = new THREE.Mesh(GEO_CACHE.box1, matWolf);
+                leg.scale.set(0.22, 0.75, 0.24);
+                leg.position.set(lx, 0.38, lz);
+                root.add(leg);
+            });
+
+            weaponPivot.position.set(0.55, 1.85, 0.3);
+            const spear = new THREE.Mesh(GEO_CACHE.cyl1, matWood);
+            spear.scale.set(0.22, 3.2, 0.22);
+            spear.rotation.x = Math.PI / 2.2;
+            spear.position.z = 1.0;
+            weaponPivot.add(spear);
+            root.add(weaponPivot);
+
+        } else if (unitDef.id === 'hayvan_kartal') {
+            // KARTAL (HAVADAN TAŞ ATICI)
+            const matEagle = getMat('eagle_body', 0x451a03, { roughness: 0.7 });
+            const matWhiteHead = getMat('eagle_head', 0xf8fafc, { roughness: 0.5 });
+            const matRock = getMat('rock_stone', 0x64748b, { roughness: 0.9 });
+
+            const eagleGroup = new THREE.Group();
+            eagleGroup.position.y = 14.5;
+
+            const body = new THREE.Mesh(GEO_CACHE.cone1, matEagle);
+            body.scale.set(1.4, 3.2, 1.4);
+            body.rotation.x = Math.PI / 2;
+
+            const head = new THREE.Mesh(GEO_CACHE.sphere1, matWhiteHead);
+            head.scale.set(1.2, 1.2, 1.2);
+            head.position.set(0, 0.15, 0.95);
+
+            leftWing = new THREE.Mesh(GEO_CACHE.box1, matEagle);
+            leftWing.scale.set(2.4, 0.1, 0.85);
+            leftWing.position.set(1.3, 0.1, 0.1);
+
+            rightWing = new THREE.Mesh(GEO_CACHE.box1, matEagle);
+            rightWing.scale.set(2.4, 0.1, 0.85);
+            rightWing.position.set(-1.3, 0.1, 0.1);
+
+            const heldRock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.45, 0), matRock);
+            heldRock.position.set(0, -0.55, 0.1);
+
+            eagleGroup.add(body, head, leftWing, rightWing, heldRock);
+            root.add(eagleGroup);
+
+        } else if (unitDef.id === 'hayvan_aslan') {
+            // ASLAN (YARDIMCI LİDER)
+            const matLion = getMat('lion_fur', 0xd97706, { roughness: 0.65 });
+            const matMane = getMat('lion_mane', 0x78350f, { roughness: 0.85 });
+
+            const body = new THREE.Mesh(GEO_CACHE.box1, matLion);
+            body.scale.set(1.15, 1.05, 2.2);
+            body.position.y = 1.15;
+            body.castShadow = true;
+
+            const mane = new THREE.Mesh(GEO_CACHE.box1, matMane);
+            mane.scale.set(1.38, 1.38, 1.05);
+            mane.position.set(0, 1.65, 1.05);
+
+            const head = new THREE.Mesh(GEO_CACHE.box1, matLion);
+            head.scale.set(0.88, 0.85, 0.85);
+            head.position.set(0, 1.68, 1.48);
+
+            root.add(body, mane, head);
+            [[-0.38, 0.75], [0.38, 0.75], [-0.38, -0.8], [0.38, -0.8]].forEach(([lx, lz]) => {
+                const leg = new THREE.Mesh(GEO_CACHE.box1, matLion);
+                leg.scale.set(0.28, 0.8, 0.3);
+                leg.position.set(lx, 0.4, lz);
+                root.add(leg);
+            });
+            weaponPivot.position.set(0, 1.4, 1.6);
+            root.add(weaponPivot);
+
+        } else {
+            // VLANDİYA & İMPARATORLUK İNSAN SAVAŞÇILARI
+            const isMounted = unitDef.group === 'cavalry';
+            const yOff = isMounted ? 1.35 : 0;
+
+            if (isMounted) {
+                const matHorse = getMat(unitDef.id === 'imp_katafrakt' ? 'horse_armored' : 'horse_brown',
+                    unitDef.id === 'imp_katafrakt' ? 0x94a3b8 : 0x5c3a21,
+                    { metalness: unitDef.id === 'imp_katafrakt' ? 0.55 : 0.1, roughness: 0.6 }
+                );
+                const hBody = new THREE.Mesh(GEO_CACHE.box1, matHorse);
+                hBody.scale.set(1.0, 1.05, 2.3);
+                hBody.position.y = 1.15;
+                hBody.castShadow = true;
+
+                const hHead = new THREE.Mesh(GEO_CACHE.box1, matHorse);
+                hHead.scale.set(0.5, 0.85, 0.9);
+                hHead.position.set(0, 2.0, 1.35);
+
+                root.add(hBody, hHead);
+                [[-0.35, 0.8], [0.35, 0.8], [-0.35, -0.85], [0.35, -0.85]].forEach(([lx, lz]) => {
+                    const leg = new THREE.Mesh(GEO_CACHE.box1, matHorse);
+                    leg.scale.set(0.22, 0.9, 0.24);
+                    leg.position.set(lx, 0.45, lz);
+                    root.add(leg);
+                });
+            }
+
+            const torso = new THREE.Mesh(GEO_CACHE.box1, unitDef.armor > 0.35 ? matSteel : matPrimary);
+            torso.scale.set(0.82, 1.15, 0.52);
+            torso.position.y = yOff + 1.15;
+            torso.castShadow = true;
+
+            const cape = new THREE.Mesh(GEO_CACHE.box1, matPrimary);
+            cape.scale.set(0.76, 1.05, 0.1);
+            cape.position.set(0, yOff + 1.12, -0.3);
+
+            const head = new THREE.Mesh(GEO_CACHE.sphere1, matSkin);
+            head.position.y = yOff + 1.98;
+
+            const helmet = new THREE.Mesh(GEO_CACHE.cone1, matSteel);
+            helmet.position.y = yOff + 2.22;
+
+            root.add(torso, cape, head, helmet);
+
+            if (!isMounted) {
+                const legL = new THREE.Mesh(GEO_CACHE.box1, matWood);
+                legL.scale.set(0.28, 0.72, 0.3);
+                legL.position.set(0.22, 0.36, 0);
+                const legR = legL.clone();
+                legR.position.x = -0.22;
+                root.add(legL, legR);
+            }
+
+            if (unitDef.hasShield) {
+                const shield = new THREE.Mesh(GEO_CACHE.box1, matPrimary);
+                shield.scale.set(0.14, 1.2, 0.82);
+                shield.position.set(-0.55, yOff + 1.25, 0.28);
+                root.add(shield);
+            }
+
+            weaponPivot.position.set(0.55, yOff + 1.35, 0.2);
+            if (unitDef.group === 'ranged' || unitDef.isHorseArcher) {
+                const bow = new THREE.Mesh(GEO_CACHE.box1, matWood);
+                bow.scale.set(0.12, 1.15, 0.14);
+                weaponPivot.add(bow);
+            } else if (unitDef.range > 3.0) {
+                const pole = new THREE.Mesh(GEO_CACHE.cyl1, matWood);
+                pole.scale.set(0.2, 3.8, 0.2);
+                weaponPivot.add(pole);
+                weaponPivot.rotation.x = isMounted ? Math.PI / 2.15 : Math.PI / 3.2;
+            } else {
+                const blade = new THREE.Mesh(GEO_CACHE.box1, matSteel);
+                blade.scale.set(0.1, 1.15, 0.18);
+                blade.position.y = 0.6;
+                weaponPivot.add(blade);
+            }
+            root.add(weaponPivot);
+        }
+
+        const ringMat = new THREE.MeshBasicMaterial({ color: teamHex, side: THREE.DoubleSide, transparent: true, opacity: 0.7 });
+        const ring = new THREE.Mesh(GEO_CACHE.unitRing, ringMat);
+        ring.position.y = 0.08;
+        root.add(ring);
+
+        if (unitDef.scale) root.scale.set(unitDef.scale, unitDef.scale, unitDef.scale);
+
+        return { root, weaponPivot, ring, leftWing, rightWing };
+    }
+
+    // -------------------- 6. SAVAŞ BAŞLATMA & FORMASYON DİZİLİMİ --------------------
+    function clearBattle() {
+        state.units.forEach(u => scene.remove(u.mesh));
+        state.projectiles.forEach(p => scene.remove(p.mesh));
+        state.particles.forEach(pt => scene.remove(pt.mesh));
+        state.units = [];
+        state.projectiles = [];
+        state.particles = [];
+        state.controlledUnit = null;
+        document.getElementById('damageOverlay').innerHTML = '';
+    }
+
+    function spawnFactionArmy(factionId, team, baseZ, rotY) {
+        const faction = FACTIONS[factionId];
+        const counts = state.counts[team];
+        const spawned = [];
+        const dirSign = team === 'player' ? 1 : -1;
+
+        faction.units.forEach(uDef => {
+            const count = Math.min(MAX_PER_UNIT, Math.max(0, counts[uDef.id] || 0));
+            const cols = Math.min(30, Math.max(8, Math.ceil(Math.sqrt(count * 3.5))));
+
+            for (let i = 0; i < count; i++) {
+                const fullDef = { ...uDef, factionId };
+                const visual = createSoldierMesh(fullDef, team);
+
+                const row = Math.floor(i / cols);
+                const col = i % cols;
+                const spacingX = uDef.id === 'hayvan_fil' ? 3.8 : 2.6;
+                const spacingZ = 2.8;
+
+                let groupOffsetZ = 0;
+                if (uDef.group === 'infantry') groupOffsetZ = -10 * dirSign;
+                else if (uDef.group === 'ranged') groupOffsetZ = 8 * dirSign;
+                else if (uDef.group === 'cavalry') groupOffsetZ = 0;
+
+                const px = (col - cols / 2) * spacingX + (Math.random() - 0.5) * 0.8;
+                const pz = baseZ + groupOffsetZ + row * spacingZ * dirSign + (Math.random() - 0.5) * 0.8;
+                const py = getGroundY(px, pz);
+
+                visual.root.position.set(px, py, pz);
+                visual.root.rotation.y = rotY;
+                scene.add(visual.root);
+
+                const soldier = {
+                    id: `${team}_${uDef.id}_${i}`,
+                    def: fullDef,
+                    team,
+                    mesh: visual.root,
+                    weaponPivot: visual.weaponPivot,
+                    ring: visual.ring,
+                    leftWing: visual.leftWing,
+                    rightWing: visual.rightWing,
+                    hp: uDef.hp,
+                    maxHp: uDef.hp,
+                    alive: true,
+                    kills: 0,
+                    cooldown: Math.random() * 0.7,
+                    swingAnim: 0,
+                    target: null,
+                    aiRepathTimer: Math.random() * 0.35
+                };
+                state.units.push(soldier);
+                spawned.push(soldier);
+            }
+        });
+        return spawned;
+    }
+
+    function launchBattle(quickSpectate = false) {
+        audio.unlock();
+        audio.playHorn();
+        clearBattle();
+
+        if (quickSpectate) state.playMode = 'spectate';
+        buildBattlefield(state.mapId);
+
+        const blueUnits = spawnFactionArmy(state.playerFaction, 'player', 56, Math.PI);
+        const redUnits = spawnFactionArmy(state.enemyFaction, 'enemy', -56, 0);
+
+        if (blueUnits.length === 0 || redUnits.length === 0) {
+            showToast('Her iki orduda da en az 1 asker bulunmalıdır!');
+            return;
+        }
+
+        state.mode = 'battle';
+        state.battleTime = 0;
+        state.selectedGroup = 'all';
+        state.tactic = 'charge';
+        updateTacticUI();
+
+        if (state.playMode === 'control') {
+            const leader = blueUnits.find(u => u.def.isLeader) || blueUnits[0];
+            possessSoldier(leader);
+            setCameraMode('third_person');
+        } else {
+            state.controlledUnit = null;
+            setCameraMode('free_cam');
+            state.freeCamPos.set(0, 44, 96);
+            state.camYaw = 0;
+            state.camPitch = 0.35;
+        }
+
+        document.getElementById('mainMenuScreen').classList.add('hidden');
+        document.getElementById('setupModal').classList.add('hidden');
+        document.getElementById('victoryModal').classList.add('hidden');
+        document.getElementById('battleHud').classList.remove('hidden');
+        document.getElementById('killFeedBox').innerHTML = '';
+
+        document.getElementById('hudPlayerName').textContent = FACTIONS[state.playerFaction].name.toUpperCase();
+        document.getElementById('hudEnemyName').textContent = FACTIONS[state.enemyFaction].name.toUpperCase();
+
+        showToast(`MİRBAÇLORD Savaşı Başladı! (${blueUnits.length} vs ${redUnits.length} Asker)`);
+    }
+
+    // -------------------- 7. ASKER SEÇİMİ & KAMERA MODLARI --------------------
+    function possessSoldier(unit) {
+        if (!unit || !unit.alive) return;
+        if (state.controlledUnit && state.controlledUnit.ring) {
+            state.controlledUnit.ring.material.color.setHex(state.controlledUnit.team === 'player' ? 0x2563eb : 0xdc2626);
+            state.controlledUnit.ring.scale.set(1, 1, 1);
+        }
+        state.controlledUnit = unit;
+        unit.ring.material.color.setHex(0xfacc15);
+        unit.ring.scale.set(1.4, 1.4, 1.4);
+        state.camYaw = unit.mesh.rotation.y + Math.PI;
+        updateSoldierPanelHUD();
+        showToast(`Kontrol Seçildi: ${unit.def.name}`);
+    }
+
+    function selectNextSoldier() {
+        const allies = state.units.filter(u => u.team === 'player' && u.alive);
+        if (allies.length === 0) return;
+        const idx = allies.indexOf(state.controlledUnit);
+        const next = allies[(idx + 1) % allies.length];
+        possessSoldier(next);
+        if (state.cameraMode !== 'third_person') setCameraMode('third_person');
+    }
+
+    function setCameraMode(mode) {
+        state.cameraMode = mode;
+        const lbl = document.getElementById('lblSpectateBtn');
+        const panel = document.getElementById('soldierPanel');
+        const cross = document.getElementById('crosshair');
+
+        if (mode === 'free_cam') {
+            lbl.textContent = 'Askere Dön';
+            panel.classList.add('opacity-50');
+            cross.classList.add('hidden');
+            if (state.controlledUnit) {
+                state.freeCamPos.copy(state.controlledUnit.mesh.position).add(new THREE.Vector3(0, 18, 25));
+            }
+        } else {
+            lbl.textContent = 'İzleyici Modu';
+            panel.classList.remove('opacity-50');
+            if (!state.controlledUnit || !state.controlledUnit.alive) selectNextSoldier();
+            if (state.controlledUnit) {
+                const showCross = state.controlledUnit.def.group === 'ranged' || state.controlledUnit.def.isHorseArcher || state.controlledUnit.def.isFlying;
+                cross.classList.toggle('hidden', !showCross);
+            }
+        }
+    }
+
+    // -------------------- 8. MERMİLER, PARÇACIKLAR & YÜZEN HASAR --------------------
+    function spawnProjectile(shooter, origin, dir, type, damage) {
+        let mesh, speed = 62, gravity = 13;
+        if (type === 'rock') {
+            mesh = new THREE.Mesh(new THREE.DodecahedronGeometry(0.6, 0), getMat('rock_stone', 0x57534e, { roughness: 0.9 }));
+            speed = 11;
+            gravity = 26;
+        } else if (type === 'bolt') {
+            mesh = new THREE.Mesh(GEO_CACHE.cyl1, getMat('bolt_mat', 0xfbbf24));
+            mesh.scale.set(0.16, 1.1, 0.16);
+            mesh.rotation.x = Math.PI / 2;
+            speed = 78;
+            gravity = 8;
+        } else {
+            mesh = new THREE.Mesh(GEO_CACHE.cyl1, getMat('arrow_mat', 0xfef08a));
+            mesh.scale.set(0.14, 1.3, 0.14);
+            mesh.rotation.x = Math.PI / 2;
+            speed = 64;
+            gravity = 13;
+        }
+
+        mesh.position.copy(origin);
+        scene.add(mesh);
+
+        const vel = dir.clone().normalize().multiplyScalar(speed);
+        if (type !== 'rock') vel.y += 3.4;
+
+        state.projectiles.push({
+            mesh,
+            vel,
+            gravity,
+            type,
+            damage,
+            shooter,
+            team: shooter.team,
+            life: 4.5
+        });
+
+        if (type !== 'rock' && shooter === state.controlledUnit) audio.playBow();
+    }
+
+    function spawnSparks(pos, colorHex, count = 5) {
+        if (!state.settings.particles || state.particles.length > 220) return;
+        const mat = getMat(`spark_${colorHex}`, colorHex);
+        for (let i = 0; i < count; i++) {
+            const m = new THREE.Mesh(GEO_CACHE.box1, mat);
+            m.scale.set(0.18, 0.18, 0.18);
+            m.position.copy(pos);
+            scene.add(m);
+            state.particles.push({
+                mesh: m,
+                vel: new THREE.Vector3((Math.random() - 0.5) * 9, Math.random() * 7 + 2, (Math.random() - 0.5) * 9),
+                life: 0.4 + Math.random() * 0.2
+            });
+        }
+    }
+
+    function showFloatingDamage(worldPos, amount, isCrit = false) {
+        if (!state.settings.showDamageNums) return;
+        const overlay = document.getElementById('damageOverlay');
+        if (overlay.children.length > 25) return;
+
+        const proj = worldPos.clone().project(camera);
+        if (proj.z > 1) return;
+        const sx = (proj.x * 0.5 + 0.5) * window.innerWidth;
+        const sy = (-proj.y * 0.5 + 0.5) * window.innerHeight;
+
+        const el = document.createElement('div');
+        el.className = 'dmg-popup';
+        el.style.left = `${sx}px`;
+        el.style.top = `${sy}px`;
+        el.style.color = isCrit ? '#38bdf8' : '#fde047';
+        el.textContent = `-${amount}`;
+        overlay.appendChild(el);
+        setTimeout(() => el.remove(), 850);
+    }
+
+    // -------------------- 9. HASAR HESAPLAMA & ÖLÜM AKIŞI --------------------
+    function dealDamage(attacker, target, rawDmg, isRanged = false) {
+        if (!target.alive) return;
+
+        let mult = 1.0;
+        if (target.def.group === 'cavalry' && !target.def.isFlying && attacker.def.antiCav) {
+            mult *= attacker.def.antiCav;
+        }
+        if (attacker.team === 'player' && state.roarBuffTimer > 0) {
+            mult *= 1.25;
+        }
+
+        // Kalkan bloku
+        let blocked = false;
+        if (target === state.controlledUnit && state.mouseRight && target.def.hasShield) {
+            mult *= 0.25;
+            blocked = true;
+        }
+
+        const arm = target.def.armor * (isRanged && attacker.def.projType === 'bolt' ? 0.5 : 1.0);
+        const dmg = Math.max(4, Math.round(rawDmg * mult * (1 - arm)));
+        target.hp -= dmg;
+
+        const hitPos = target.mesh.position.clone().add(new THREE.Vector3(0, 1.6, 0));
+        if (attacker === state.controlledUnit || target === state.controlledUnit) {
+            showFloatingDamage(hitPos, dmg, attacker.def.id === 'hayvan_tavuk' || blocked);
+            if (!isRanged) audio.playClash();
+        }
+        spawnSparks(hitPos, blocked ? 0x38bdf8 : (attacker.def.id === 'hayvan_tavuk' ? 0x38bdf8 : 0xfbbf24), 4);
+
+        if (target.hp <= 0) {
+            target.hp = 0;
+            target.alive = false;
+            attacker.kills++;
+            pushKillFeed(attacker, target);
+
+            target.mesh.rotation.z = Math.PI / 2;
+            target.mesh.position.y = getGroundY(target.mesh.position.x, target.mesh.position.z) + 0.3;
+            target.ring.visible = false;
+
+            if (target === state.controlledUnit) {
+                showToast(`${target.def.name} düştü! Başka bir askere geçiliyor...`);
+                setTimeout(() => selectNextSoldier(), 600);
+            }
+        }
+    }
+
+    function pushKillFeed(att, vic) {
+        const box = document.getElementById('killFeedBox');
+        const div = document.createElement('div');
+        const c1 = att.team === 'player' ? 'text-sky-300' : 'text-red-300';
+        const c2 = vic.team === 'player' ? 'text-sky-300' : 'text-red-300';
+        div.className = 'kill-entry bg-black/80 border border-stone-700/80 px-2 py-1 rounded flex items-center justify-between gap-1 shadow';
+        div.innerHTML = `<span class="${c1} font-semibold truncate">${att.def.name}</span><span class="text-amber-400">⚔️</span><span class="${c2} truncate">${vic.def.name}</span>`;
+        box.prepend(div);
+        while (box.children.length > 6) box.removeChild(box.lastChild);
+    }
+
+    // -------------------- 10. SALDIRI, YAPAY ZEKA & UZAMSAL OPTİMİZASYON --------------------
+    function triggerUnitAttack(unit) {
+        if (unit.cooldown > 0) return;
+        unit.cooldown = unit.def.cooldown;
+        unit.swingAnim = 1.0;
+
+        if (unit.def.isFlying) {
+            // Kartal: Havadan kaya bırakır
+            const origin = unit.mesh.position.clone().add(new THREE.Vector3(0, 13, 0));
+            const fwd = new THREE.Vector3(Math.sin(unit.mesh.rotation.y), -1.8, Math.cos(unit.mesh.rotation.y));
+            spawnProjectile(unit, origin, fwd, 'rock', unit.def.damage);
+            return;
+        }
+
+        if (unit.def.group === 'ranged' || unit.def.isHorseArcher) {
+            const origin = unit.mesh.position.clone().add(new THREE.Vector3(0, 1.8, 0));
+            let dir;
+            if (unit === state.controlledUnit && state.cameraMode === 'third_person') {
+                dir = new THREE.Vector3(-Math.sin(state.camYaw), -Math.sin(state.camPitch) * 0.65, -Math.cos(state.camYaw));
+            } else if (unit.target && unit.target.alive) {
+                dir = unit.target.mesh.position.clone().sub(unit.mesh.position);
+            } else {
+                dir = new THREE.Vector3(Math.sin(unit.mesh.rotation.y), 0, Math.cos(unit.mesh.rotation.y));
+            }
+            spawnProjectile(unit, origin, dir, unit.def.projType || 'arrow', unit.def.damage);
+            return;
+        }
+
+        // Yakın dövüş
+        const fwd = new THREE.Vector3(Math.sin(unit.mesh.rotation.y), 0, Math.cos(unit.mesh.rotation.y));
+        const reachSq = (unit.def.range + 0.9) ** 2;
+        for (let i = 0; i < state.units.length; i++) {
+            const other = state.units[i];
+            if (!other.alive || other.team === unit.team) continue;
+            const dx = other.mesh.position.x - unit.mesh.position.x;
+            const dz = other.mesh.position.z - unit.mesh.position.z;
+            const dSq = dx * dx + dz * dz;
+            if (dSq <= reachSq) {
+                const dist = Math.sqrt(dSq) || 0.01;
+                const dot = (fwd.x * dx + fwd.z * dz) / dist;
+                if (dot > 0.2 || dist < 1.9) {
+                    dealDamage(unit, other, unit.def.damage, false);
+                    if (unit.def.id !== 'hayvan_tavuk' && unit.def.id !== 'hayvan_fil') break; // Tavuk & Fil alan hasarı vurur
+                }
+            }
+        }
+    }
+
+    function updateControlledSoldier(dt) {
+        const u = state.controlledUnit;
+        if (!u || !u.alive || state.cameraMode !== 'third_person') return;
+
+        const fwd = new THREE.Vector3(-Math.sin(state.camYaw), 0, -Math.cos(state.camYaw)).normalize();
+        const right = new THREE.Vector3(Math.cos(state.camYaw), 0, -Math.sin(state.camYaw)).normalize();
+        const move = new THREE.Vector3();
+
+        if (state.keys['KeyW'] || state.keys['ArrowUp']) move.add(fwd);
+        if (state.keys['KeyS'] || state.keys['ArrowDown']) move.sub(fwd);
+        if (state.keys['KeyD'] || state.keys['ArrowRight']) move.add(right);
+        if (state.keys['KeyA'] || state.keys['ArrowLeft']) move.sub(right);
+
+        const sprint = state.keys['ShiftLeft'] ? 1.35 : 1.0;
+        if (move.lengthSq() > 0.001) {
+            move.normalize();
+            u.mesh.position.addScaledVector(move, u.def.speed * sprint * dt);
+            u.mesh.rotation.y = Math.atan2(move.x, move.z);
+        } else if (state.mouseRight || u.def.group === 'ranged') {
+            u.mesh.rotation.y = state.camYaw + Math.PI;
+        }
+
+        u.mesh.position.x = Math.max(-200, Math.min(200, u.mesh.position.x));
+        u.mesh.position.z = Math.max(-200, Math.min(200, u.mesh.position.z));
+        u.mesh.position.y = getGroundY(u.mesh.position.x, u.mesh.position.z);
+
+        if (state.mouseLeft) triggerUnitAttack(u);
+    }
+
+    // Uzamsal Izgara (Spatial Hash Grid) — 720+ Askerde Kasmayı Önler
+    const spatialGrid = new Map();
+    const CELL_SIZE = 8;
+
+    function rebuildSpatialGrid() {
+        spatialGrid.clear();
+        for (let i = 0; i < state.units.length; i++) {
+            const u = state.units[i];
+            if (!u.alive) continue;
+            const cx = Math.floor(u.mesh.position.x / CELL_SIZE);
+            const cz = Math.floor(u.mesh.position.z / CELL_SIZE);
+            const key = `${cx},${cz}`;
+            let bucket = spatialGrid.get(key);
+            if (!bucket) {
+                bucket = [];
+                spatialGrid.set(key, bucket);
+            }
+            bucket.push(u);
+        }
+    }
+
+    function updateAllUnitsAI(dt) {
+        rebuildSpatialGrid();
+
+        for (let i = 0; i < state.units.length; i++) {
+            const u = state.units[i];
+            if (!u.alive) continue;
+
+            if (u.cooldown > 0) u.cooldown -= dt;
+            if (u.swingAnim > 0) {
+                u.swingAnim = Math.max(0, u.swingAnim - dt * 4.5);
+                u.weaponPivot.rotation.x = Math.sin(u.swingAnim * Math.PI) * 1.35;
+            }
+            if (u.leftWing && u.rightWing) {
+                const flap = Math.sin(state.battleTime * 7 + i) * 0.32;
+                u.leftWing.rotation.z = flap;
+                u.rightWing.rotation.z = -flap;
+            }
+
+            if (u === state.controlledUnit && state.cameraMode === 'third_person') continue;
+
+            // Hedef arama (Periyodik optimizasyon)
+            u.aiRepathTimer -= dt;
+            if (!u.target || !u.target.alive || u.aiRepathTimer <= 0) {
+                u.aiRepathTimer = 0.25 + Math.random() * 0.25;
+                let best = null;
+                let bestDistSq = Infinity;
+                for (let j = 0; j < state.units.length; j += 1) {
+                    const other = state.units[j];
+                    if (!other.alive || other.team === u.team) continue;
+                    const dx = other.mesh.position.x - u.mesh.position.x;
+                    const dz = other.mesh.position.z - u.mesh.position.z;
+                    const dSq = dx * dx + dz * dz;
+                    if (dSq < bestDistSq) {
+                        bestDistSq = dSq;
+                        best = other;
+                    }
+                }
+                u.target = best;
+            }
+
+            if (!u.target) continue;
+
+            const dx = u.target.mesh.position.x - u.mesh.position.x;
+            const dz = u.target.mesh.position.z - u.mesh.position.z;
+            const dist = Math.sqrt(dx * dx + dz * dz) || 0.01;
+            const dirX = dx / dist;
+            const dirZ = dz / dist;
+
+            // Oyuncu emir kontrolü
+            const obeysOrder = u.team === 'player' && (state.selectedGroup === 'all' || state.selectedGroup === u.def.group);
+            let moveX = 0, moveZ = 0, wantAttack = false;
+
+            if (obeysOrder && state.tactic === 'follow' && state.controlledUnit && state.controlledUnit.alive) {
+                const ldx = state.controlledUnit.mesh.position.x - u.mesh.position.x;
+                const ldz = state.controlledUnit.mesh.position.z - u.mesh.position.z;
+                const lDist = Math.sqrt(ldx * ldx + ldz * ldz);
+                if (lDist > 9) {
+                    moveX = ldx / lDist;
+                    moveZ = ldz / lDist;
+                } else if (dist <= u.def.range) {
+                    wantAttack = true;
+                }
+            } else if (obeysOrder && (state.tactic === 'hold' || state.tactic === 'shieldwall') && dist > u.def.range + 2) {
+                u.mesh.rotation.y = Math.atan2(dirX, dirZ);
+                if (dist <= u.def.range) wantAttack = true;
+            } else {
+                if (u.def.isFlying) {
+                    if (dist > 3.5) {
+                        moveX = dirX;
+                        moveZ = dirZ;
+                    } else {
+                        moveX = -dirZ;
+                        moveZ = dirX;
+                    }
+                    if (dist < 14) wantAttack = true;
+                } else if (u.def.isHorseArcher) {
+                    if (dist > u.def.range * 0.85) {
+                        moveX = dirX;
+                        moveZ = dirZ;
+                    } else if (dist < 15) {
+                        moveX = -dirX;
+                        moveZ = -dirZ;
+                    } else {
+                        moveX = -dirZ;
+                        moveZ = dirX;
+                    }
+                    if (dist <= u.def.range) wantAttack = true;
+                } else if (u.def.group === 'ranged') {
+                    if (dist > u.def.range * 0.9) {
+                        moveX = dirX;
+                        moveZ = dirZ;
+                    } else {
+                        wantAttack = true;
+                    }
+                } else {
+                    if (dist > u.def.range * 0.82) {
+                        moveX = dirX;
+                        moveZ = dirZ;
+                    } else {
+                        wantAttack = true;
+                    }
+                }
+            }
+
+            // Yakındaki dostlardan ayrışma (O(1) Spatial Hash sorgusu)
+            if (!u.def.isFlying) {
+                const cx = Math.floor(u.mesh.position.x / CELL_SIZE);
+                const cz = Math.floor(u.mesh.position.z / CELL_SIZE);
+                const bucket = spatialGrid.get(`${cx},${cz}`);
+                if (bucket) {
+                    for (let k = 0; k < bucket.length; k++) {
+                        const ally = bucket[k];
+                        if (ally === u || ally.def.isFlying) continue;
+                        const sdx = u.mesh.position.x - ally.mesh.position.x;
+                        const sdz = u.mesh.position.z - ally.mesh.position.z;
+                        const sdSq = sdx * sdx + sdz * sdz;
+                        if (sdSq > 0.001 && sdSq < 4.2) {
+                            const sd = Math.sqrt(sdSq);
+                            const push = (2.05 - sd) * 1.6;
+                            moveX += (sdx / sd) * push;
+                            moveZ += (sdz / sd) * push;
+                        }
+                    }
+                }
+            }
+
+            const mLen = Math.sqrt(moveX * moveX + moveZ * moveZ);
+            if (mLen > 0.05) {
+                const nx = moveX / mLen;
+                const nz = moveZ / mLen;
+                u.mesh.position.x += nx * u.def.speed * dt;
+                u.mesh.position.z += nz * u.def.speed * dt;
+                u.mesh.rotation.y = Math.atan2(nx, nz);
+            } else {
+                u.mesh.rotation.y = Math.atan2(dirX, dirZ);
+            }
+
+            u.mesh.position.x = Math.max(-200, Math.min(200, u.mesh.position.x));
+            u.mesh.position.z = Math.max(-200, Math.min(200, u.mesh.position.z));
+            u.mesh.position.y = getGroundY(u.mesh.position.x, u.mesh.position.z);
+
+            if (wantAttack) triggerUnitAttack(u);
+        }
+    }
+
+    function updateProjectiles(dt) {
+        for (let i = state.projectiles.length - 1; i >= 0; i--) {
+            const p = state.projectiles[i];
+            p.life -= dt;
+            p.vel.y -= p.gravity * dt;
+            p.mesh.position.addScaledVector(p.vel, dt);
+
+            const gy = getGroundY(p.mesh.position.x, p.mesh.position.z);
+            let hit = false;
+            const rSq = (p.type === 'rock' ? 3.5 : 1.45) ** 2;
+
+            for (let j = 0; j < state.units.length; j++) {
+                const t = state.units[j];
+                if (!t.alive || t.team === p.team) continue;
+                const dx = t.mesh.position.x - p.mesh.position.x;
+                const dy = (t.mesh.position.y + 1.4) - p.mesh.position.y;
+                const dz = t.mesh.position.z - p.mesh.position.z;
+                if (dx * dx + dy * dy + dz * dz <= rSq) {
+                    dealDamage(p.shooter, t, p.damage, true);
+                    hit = true;
+                    if (p.type !== 'rock') break;
+                }
+            }
+
+            if (p.mesh.position.y <= gy) {
+                if (p.type === 'rock') {
+                    audio.playBoulderImpact();
+                    spawnSparks(p.mesh.position, 0x78716c, 8);
+                }
+                hit = true;
+            }
+
+            if (hit || p.life <= 0) {
+                scene.remove(p.mesh);
+                state.projectiles.splice(i, 1);
+            }
+        }
+    }
+
+    function updateParticles(dt) {
+        for (let i = state.particles.length - 1; i >= 0; i--) {
+            const pt = state.particles[i];
+            pt.life -= dt;
+            pt.vel.y -= 18 * dt;
+            pt.mesh.position.addScaledVector(pt.vel, dt);
+            pt.mesh.scale.multiplyScalar(0.94);
+            if (pt.life <= 0) {
+                scene.remove(pt.mesh);
+                state.particles.splice(i, 1);
+            }
+        }
+    }
+
+    // -------------------- 11. KAMERA, HUD & RADAR --------------------
+    function updateCamera(dt) {
+        if (state.mode === 'menu') {
+            const t = performance.now() * 0.00018;
+            camera.position.set(Math.cos(t) * 85, 32, Math.sin(t) * 85);
+            camera.lookAt(0, 4, 0);
+            return;
+        }
+
+        if (state.cameraMode === 'free_cam') {
+            const fwd = new THREE.Vector3(-Math.sin(state.camYaw), 0, -Math.cos(state.camYaw));
+            const right = new THREE.Vector3(Math.cos(state.camYaw), 0, -Math.sin(state.camYaw));
+            const spd = (state.keys['ShiftLeft'] ? 55 : 30) * dt;
+
+            if (state.keys['KeyW'] || state.keys['ArrowUp']) state.freeCamPos.addScaledVector(fwd, spd);
+            if (state.keys['KeyS'] || state.keys['ArrowDown']) state.freeCamPos.addScaledVector(fwd, -spd);
+            if (state.keys['KeyD'] || state.keys['ArrowRight']) state.freeCamPos.addScaledVector(right, spd);
+            if (state.keys['KeyA'] || state.keys['ArrowLeft']) state.freeCamPos.addScaledVector(right, -spd);
+            if (state.keys['Space']) state.freeCamPos.y += spd;
+            if (state.keys['KeyC']) state.freeCamPos.y = Math.max(3, state.freeCamPos.y - spd);
+
+            camera.position.copy(state.freeCamPos);
+            const look = state.freeCamPos.clone().add(new THREE.Vector3(
+                -Math.sin(state.camYaw) * Math.cos(state.camPitch),
+                -Math.sin(state.camPitch),
+                -Math.cos(state.camYaw) * Math.cos(state.camPitch)
+            ));
+            camera.lookAt(look);
+        } else if (state.controlledUnit && state.controlledUnit.alive) {
+            const u = state.controlledUnit;
+            const fly = u.def.isFlying;
+            const dist = state.mouseRight ? 5.5 : (fly ? 15 : 10);
+            const hOff = fly ? 19 : 3.9;
+
+            const center = u.mesh.position.clone().add(new THREE.Vector3(0, hOff, 0));
+            const offset = new THREE.Vector3(
+                Math.sin(state.camYaw) * dist * Math.cos(state.camPitch),
+                Math.sin(state.camPitch) * dist + 1.2,
+                Math.cos(state.camYaw) * dist * Math.cos(state.camPitch)
+            );
+            const desired = center.clone().add(offset);
+            const minG = getGroundY(desired.x, desired.z) + 1.3;
+            if (desired.y < minG) desired.y = minG;
+
+            camera.position.lerp(desired, 0.24);
+            camera.lookAt(center.clone().add(new THREE.Vector3(
+                -Math.sin(state.camYaw) * 6,
+                -Math.sin(state.camPitch) * 4,
+                -Math.cos(state.camYaw) * 6
+            )));
+        }
+    }
+
+    function updateHUD() {
+        let blueCount = 0, redCount = 0;
+        for (let i = 0; i < state.units.length; i++) {
+            if (!state.units[i].alive) continue;
+            if (state.units[i].team === 'player') blueCount++;
+            else redCount++;
+        }
+
+        document.getElementById('hudPlayerAlive').textContent = blueCount;
+        document.getElementById('hudEnemyAlive').textContent = redCount;
+
+        const total = Math.max(1, blueCount + redCount);
+        const pct = (blueCount / total) * 100;
+        document.getElementById('powerBarBlue').style.width = `${pct}%`;
+        document.getElementById('powerBarRed').style.width = `${100 - pct}%`;
+
+        updateSoldierPanelHUD();
+        drawRadar();
+
+        if (state.mode === 'battle' && (blueCount === 0 || redCount === 0)) {
+            endBattle(blueCount > 0);
+        }
+    }
+
+    function updateSoldierPanelHUD() {
+        const u = state.controlledUnit;
+        if (!u) return;
+        document.getElementById('hudUnitName').textContent = u.def.name;
+        document.getElementById('hudUnitRole').textContent = u.def.role.toUpperCase();
+        document.getElementById('hudUnitWeapon').textContent = u.def.weapon;
+        document.getElementById('hudUnitKills').textContent = `Leş: ${u.kills}`;
+
+        const pct = Math.max(0, (u.hp / u.maxHp) * 100);
+        document.getElementById('hudUnitHpBar').style.width = `${pct}%`;
+        document.getElementById('hudUnitHpText').textContent = `${Math.ceil(u.hp)} / ${u.maxHp}`;
+
+        let hint = 'Sol Tık: Saldır | Sağ Tık: Blok | E: Kükreme | Tıkla: Asker Seç';
+        if (u.def.isFlying) hint = 'Sol Tık: Havadan Kaya Bırak! | WASD: Süzül';
+        else if (u.def.group === 'ranged' || u.def.isHorseArcher) hint = 'Sol Tık: Ok/Arbalet At | Sağ Tık: Yakınlaştır';
+        document.getElementById('hudUnitHint').textContent = hint;
+    }
+
+    function drawRadar() {
+        const canvas = document.getElementById('radarCanvas');
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        ctx.strokeStyle = 'rgba(212, 175, 55, 0.2)';
+        ctx.strokeRect(2, 2, canvas.width - 4, canvas.height - 4);
+
+        const scale = canvas.width / 340;
+        const cx = canvas.width / 2;
+        const cy = canvas.height / 2;
+
+        for (let i = 0; i < state.units.length; i++) {
+            const u = state.units[i];
+            if (!u.alive) continue;
+            const mx = cx + u.mesh.position.x * scale;
+            const my = cy + u.mesh.position.z * scale;
+            ctx.fillStyle = u === state.controlledUnit ? '#facc15' : (u.team === 'player' ? '#38bdf8' : '#f87171');
+            ctx.fillRect(mx - 1.5, my - 1.5, u === state.controlledUnit ? 4.5 : 2.8, u === state.controlledUnit ? 4.5 : 2.8);
+        }
+    }
+
+    function endBattle(won) {
+        state.mode = 'ended';
+        audio.playHorn();
+
+        const blueAll = state.units.filter(u => u.team === 'player');
+        const redAll = state.units.filter(u => u.team === 'enemy');
+        const blueAlive = blueAll.filter(u => u.alive).length;
+        const redAlive = redAll.filter(u => u.alive).length;
+
+        const title = document.getElementById('endTitle');
+        const sub = document.getElementById('endSubtitle');
+        if (won) {
+            title.textContent = 'MİRBAÇLORD ZAFERİ!';
+            title.className = 'font-medieval text-3xl sm:text-5xl font-black text-amber-400 mb-2';
+            sub.textContent = `${FACTIONS[state.playerFaction].name} ordusu düşmanı savaş meydanından sildi!`;
+        } else {
+            title.textContent = 'YENİLGİ!';
+            title.className = 'font-medieval text-3xl sm:text-5xl font-black text-red-500 mb-2';
+            sub.textContent = `${FACTIONS[state.enemyFaction].name} ordusu savaşı kazandı.`;
+        }
+
+        document.getElementById('endBlueName').textContent = FACTIONS[state.playerFaction].name;
+        document.getElementById('endBlueAlive').textContent = blueAlive;
+        document.getElementById('endBlueDead').textContent = blueAll.length - blueAlive;
+
+        document.getElementById('endRedName').textContent = FACTIONS[state.enemyFaction].name;
+        document.getElementById('endRedAlive').textContent = redAlive;
+        document.getElementById('endRedDead').textContent = redAll.length - redAlive;
+
+        document.getElementById('victoryModal').classList.remove('hidden');
+        document.getElementById('victoryModal').classList.add('flex');
+    }
+
+    // -------------------- 12. ORDU KURULUMU UI (0 - 120 SLIDER & SAYI GİRİŞİ) --------------------
+    let toastTimer = null;
+    function showToast(msg) {
+        const box = document.getElementById('toastBox');
+        document.getElementById('toastText').textContent = msg;
+        box.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => box.classList.add('hidden'), 3200);
+    }
+
+    function renderArmySetupLists() {
+        let pSum = 0, eSum = 0;
+
+        ['player', 'enemy'].forEach(side => {
+            const fId = side === 'player' ? state.playerFaction : state.enemyFaction;
+            const faction = FACTIONS[fId];
+            const listEl = document.getElementById(side === 'player' ? 'playerRosterList' : 'enemyRosterList');
+            listEl.innerHTML = '';
+
+            let sideTotal = 0;
+            faction.units.forEach(u => {
+                const val = Math.min(MAX_PER_UNIT, Math.max(0, state.counts[side][u.id] ?? u.defaultCount));
+                state.counts[side][u.id] = val;
+                sideTotal += val;
+
+                const card = document.createElement('div');
+                card.className = 'bg-stone-900/90 border border-stone-700/80 rounded p-2.5 text-xs flex flex-col gap-1.5';
+                card.innerHTML = `
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <span class="font-bold text-amber-100">${u.name}</span>
+                            <span class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-stone-800 text-amber-300">${u.role}</span>
+                        </div>
+                        <div class="flex items-center gap-1">
+                            <input type="number" min="0" max="${MAX_PER_UNIT}" value="${val}" data-side="${side}" data-uid="${u.id}"
+                                class="unit-num-input w-16 bg-stone-950 border border-amber-600/70 rounded px-1.5 py-0.5 text-center font-bold text-amber-300">
+                            <span class="text-[10px] text-stone-400">/ ${MAX_PER_UNIT}</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-[10px] text-stone-400 w-24 shrink-0">Can:${u.hp} • Hsr:${u.damage}</span>
+                        <input type="range" min="0" max="${MAX_PER_UNIT}" value="${val}" data-side="${side}" data-uid="${u.id}"
+                            class="unit-range-input flex-1 h-1.5">
+                    </div>
+                `;
+                listEl.appendChild(card);
+            });
+
+            if (side === 'player') {
+                pSum = sideTotal;
+                document.getElementById('playerTotalCount').textContent = `${sideTotal} Asker`;
+            } else {
+                eSum = sideTotal;
+                document.getElementById('enemyTotalCount').textContent = `${sideTotal} Asker`;
+            }
+        });
+
+        document.getElementById('grandTotalUnits').textContent = pSum + eSum;
+
+        // Slider ve Number input senkronizasyonu
+        document.querySelectorAll('.unit-range-input, .unit-num-input').forEach(inp => {
+            inp.oninput = () => {
+                const side = inp.dataset.side;
+                const uid = inp.dataset.uid;
+                let v = parseInt(inp.value, 10);
+                if (isNaN(v)) v = 0;
+                v = Math.max(0, Math.min(MAX_PER_UNIT, v));
+                state.counts[side][uid] = v;
+                renderArmySetupLists();
+            };
+        });
+    }
+
+    function renderEncyclopediaTab(fId) {
+        const f = FACTIONS[fId];
+        document.getElementById('encyclopediaBody').innerHTML = `
+            <div class="bg-black/50 border border-amber-800/50 rounded-lg p-4">
+                <h3 class="font-medieval text-xl font-bold text-amber-300 mb-1">${f.fullTitle}</h3>
+                <p class="text-sm text-stone-300">${f.lore}</p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                ${f.units.map(u => `
+                    <div class="bg-stone-900/90 border border-stone-700 rounded-lg p-3.5 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between gap-2 mb-1">
+                                <span class="font-medieval font-bold text-amber-200 text-base">${u.name}</span>
+                                <span class="text-[10px] px-2 py-0.5 rounded bg-amber-950 border border-amber-600/50 text-amber-300 shrink-0">${u.role}</span>
+                            </div>
+                            <p class="text-xs text-stone-300 mb-3">${u.desc}</p>
+                        </div>
+                        <div class="grid grid-cols-4 gap-1 text-center bg-black/55 rounded p-2 text-[11px] border border-stone-800">
+                            <div><div class="text-stone-400">CAN</div><div class="font-bold text-emerald-400">${u.hp}</div></div>
+                            <div><div class="text-stone-400">HASAR</div><div class="font-bold text-red-400">${u.damage}</div></div>
+                            <div><div class="text-stone-400">HIZ</div><div class="font-bold text-sky-400">${u.speed}</div></div>
+                            <div><div class="text-stone-400">MAX</div><div class="font-bold text-amber-300">${MAX_PER_UNIT}</div></div>
+                        </div>
+                    </div>
+                `).join('')}
+            </div>
+        `;
+    }
+
+    function updateTacticUI() {
+        document.querySelectorAll('.grp-btn').forEach(b => {
+            const active = b.dataset.group === state.selectedGroup;
+            b.className = active
+                ? 'grp-btn px-2 py-0.5 rounded bg-amber-900/80 text-white font-bold border border-amber-400'
+                : 'grp-btn px-2 py-0.5 rounded bg-stone-800 text-stone-300 border border-stone-600';
+        });
+        document.querySelectorAll('.tac-btn').forEach(b => {
+            if (b.dataset.tactic === state.tactic) b.classList.add('border-amber-400', 'bg-amber-950');
+            else b.classList.remove('border-amber-400', 'bg-amber-950');
+        });
+    }
+
+    // UI Buton Eventleri
+    document.getElementById('btnOpenSetup').onclick = () => {
+        renderArmySetupLists();
+        document.getElementById('setupModal').classList.remove('hidden');
+        document.getElementById('setupModal').classList.add('flex');
+    };
+    document.getElementById('btnCloseSetup').onclick = () => document.getElementById('setupModal').classList.add('hidden');
+    document.getElementById('btnCancelSetup').onclick = () => document.getElementById('setupModal').classList.add('hidden');
+
+    document.getElementById('playerFactionSelect').onchange = (e) => {
+        state.playerFaction = e.target.value;
+        applyPreset('player', 'balanced');
+        renderArmySetupLists();
+    };
+    document.getElementById('enemyFactionSelect').onchange = (e) => {
+        state.enemyFaction = e.target.value;
+        applyPreset('enemy', 'balanced');
+        renderArmySetupLists();
+    };
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.onclick = () => {
+            applyPreset(btn.dataset.side, btn.dataset.preset);
+            renderArmySetupLists();
+        };
+    });
+    document.getElementById('btnStartCustomBattle').onclick = () => {
+        state.playMode = document.getElementById('playModeSelect').value;
+        state.mapId = document.getElementById('mapSelect').value;
+        launchBattle(false);
+    };
+    document.getElementById('btnQuickSkirmish').onclick = () => {
+        state.playerFaction = 'hayvanciklar';
+        state.enemyFaction = 'vlandiya';
+        applyPreset('player', 'balanced');
+        applyPreset('enemy', 'balanced');
+        state.playMode = 'control';
+        launchBattle(false);
+    };
+
+    // Ayarlar
+    document.getElementById('btnOpenSettings').onclick = () => {
+        document.getElementById('settingsModal').classList.remove('hidden');
+        document.getElementById('settingsModal').classList.add('flex');
+    };
+    document.getElementById('btnCloseSettings').onclick = () => document.getElementById('settingsModal').classList.add('hidden');
+    document.getElementById('optVolume').oninput = (e) => document.getElementById('lblVolume').textContent = `${e.target.value}%`;
+    document.getElementById('optSensitivity').oninput = (e) => document.getElementById('lblSensitivity').textContent = `${(e.target.value / 10).toFixed(1)}x`;
+    document.getElementById('btnSaveSettings').onclick = () => {
+        const gfx = document.getElementById('optGraphics').value;
+        state.settings.graphics = gfx;
+        state.settings.volume = parseInt(document.getElementById('optVolume').value, 10) / 100;
+        state.settings.sensitivity = parseInt(document.getElementById('optSensitivity').value, 10) / 10;
+        state.settings.showDamageNums = document.getElementById('optDamageNums').checked;
+        state.settings.particles = document.getElementById('optParticles').checked;
+        audio.volume = state.settings.volume;
+
+        if (gfx === 'low') {
+            renderer.shadowMap.enabled = false;
+            renderer.setPixelRatio(1);
+        } else if (gfx === 'medium') {
+            renderer.shadowMap.enabled = true;
+            sunLight.shadow.mapSize.set(1024, 1024);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+        } else {
+            renderer.shadowMap.enabled = true;
+            sunLight.shadow.mapSize.set(2048, 2048);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        }
+        document.getElementById('settingsModal').classList.add('hidden');
+        showToast('MİRBAÇLORD ayarları kaydedildi.');
+    };
+
+    // Ansiklopedi
+    document.getElementById('btnOpenEncyclopedia').onclick = () => {
+        renderEncyclopediaTab('hayvanciklar');
+        document.getElementById('encyclopediaModal').classList.remove('hidden');
+        document.getElementById('encyclopediaModal').classList.add('flex');
+    };
+    document.getElementById('btnCloseEncyclopedia').onclick = () => document.getElementById('encyclopediaModal').classList.add('hidden');
+    document.querySelectorAll('.ency-tab').forEach(tab => {
+        tab.onclick = () => {
+            document.querySelectorAll('.ency-tab').forEach(t => t.classList.remove('tab-selected'));
+            tab.classList.add('tab-selected');
+            renderEncyclopediaTab(tab.dataset.faction);
+        };
+    });
+
+    // Savaş İçi HUD Butonları
+    document.getElementById('btnToggleSpectate').onclick = () => {
+        setCameraMode(state.cameraMode === 'third_person' ? 'free_cam' : 'third_person');
+    };
+    document.getElementById('btnNextSoldier').onclick = () => selectNextSoldier();
+    document.getElementById('btnExitBattle').onclick = () => {
+        state.mode = 'menu';
+        clearBattle();
+        document.getElementById('battleHud').classList.add('hidden');
+        document.getElementById('mainMenuScreen').classList.remove('hidden');
+    };
+    document.querySelectorAll('.grp-btn').forEach(b => {
+        b.onclick = () => {
+            state.selectedGroup = b.dataset.group;
+            updateTacticUI();
+        };
+    });
+    document.querySelectorAll('.tac-btn').forEach(b => {
+        b.onclick = () => {
+            state.tactic = b.dataset.tactic;
+            updateTacticUI();
+            audio.playHorn();
+        };
+    });
+
+    // Savaş Sonu Butonları
+    document.getElementById('btnReplaySame').onclick = () => launchBattle(state.playMode === 'spectate');
+    document.getElementById('btnBackToSetup').onclick = () => {
+        document.getElementById('victoryModal').classList.add('hidden');
+        document.getElementById('battleHud').classList.add('hidden');
+        document.getElementById('mainMenuScreen').classList.remove('hidden');
+        document.getElementById('setupModal').classList.remove('hidden');
+        document.getElementById('setupModal').classList.add('flex');
+    };
+    document.getElementById('btnBackToMain').onclick = () => {
+        state.mode = 'menu';
+        clearBattle();
+        document.getElementById('victoryModal').classList.add('hidden');
+        document.getElementById('battleHud').classList.add('hidden');
+        document.getElementById('mainMenuScreen').classList.remove('hidden');
+    };
+
+    // -------------------- 13. KLAVYE, FARE & 3D ASKER TIKLAMA SEÇİMİ --------------------
+    const raycaster = new THREE.Raycaster();
+    const pointerNDC = new THREE.Vector2();
+
+    function tryPickSoldierOnClick(clientX, clientY) {
+        pointerNDC.x = (clientX / window.innerWidth) * 2 - 1;
+        pointerNDC.y = -(clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(pointerNDC, camera);
+
+        let closestUnit = null;
+        let minRayDist = 3.2;
+
+        for (let i = 0; i < state.units.length; i++) {
+            const u = state.units[i];
+            if (!u.alive || u.team !== 'player') continue;
+            const center = u.mesh.position.clone().add(new THREE.Vector3(0, u.def.isFlying ? 14.5 : 1.5, 0));
+            const d = raycaster.ray.distanceToPoint(center);
+            if (d < minRayDist) {
+                minRayDist = d;
+                closestUnit = u;
+            }
+        }
+        if (closestUnit) {
+            possessSoldier(closestUnit);
+            setCameraMode('third_person');
+        }
+    }
+
+    window.addEventListener('keydown', (e) => {
+        state.keys[e.code] = true;
+        if (state.mode !== 'battle') return;
+
+        if (e.code === 'Tab' || e.code === 'KeyQ') {
+            e.preventDefault();
+            selectNextSoldier();
+        } else if (e.code === 'KeyV') {
+            setCameraMode(state.cameraMode === 'third_person' ? 'free_cam' : 'third_person');
+        } else if (e.code === 'KeyE') {
+            if (state.roarBuffTimer <= 0) {
+                state.roarBuffTimer = 8;
+                audio.playRoar();
+                showToast('🦁 LİDER KÜKREMESİ! Tüm birliklerin hasarı 8 sn boyunca +%25 arttı!');
+            }
+        } else if (e.code === 'Digit1') { state.selectedGroup = 'all'; updateTacticUI(); }
+        else if (e.code === 'Digit2') { state.selectedGroup = 'infantry'; updateTacticUI(); }
+        else if (e.code === 'Digit3') { state.selectedGroup = 'ranged'; updateTacticUI(); }
+        else if (e.code === 'Digit4') { state.selectedGroup = 'cavalry'; updateTacticUI(); }
+        else if (e.code === 'F1') { e.preventDefault(); state.tactic = 'charge'; updateTacticUI(); }
+        else if (e.code === 'F2') { e.preventDefault(); state.tactic = 'follow'; updateTacticUI(); }
+        else if (e.code === 'F3') { e.preventDefault(); state.tactic = 'hold'; updateTacticUI(); }
+        else if (e.code === 'F4') { e.preventDefault(); state.tactic = 'shieldwall'; updateTacticUI(); }
+    });
+
+    window.addEventListener('keyup', (e) => { state.keys[e.code] = false; });
+
+    const domCanvas = renderer.domElement;
+    domCanvas.addEventListener('mousedown', (e) => {
+        if (state.mode !== 'battle') return;
+        audio.unlock();
+        state.isDragging = true;
+        state.dragMoved = false;
+        state.lastMouseX = e.clientX;
+        state.lastMouseY = e.clientY;
+        if (e.button === 0) state.mouseLeft = true;
+        if (e.button === 2) state.mouseRight = true;
+    });
+
+    window.addEventListener('mousemove', (e) => {
+        if (state.mode !== 'battle' || !state.isDragging) return;
+        const dx = e.clientX - state.lastMouseX;
+        const dy = e.clientY - state.lastMouseY;
+        if (Math.abs(dx) > 3 || Math.abs(dy) > 3) state.dragMoved = true;
+
+        state.camYaw -= dx * 0.0055 * state.settings.sensitivity;
+        state.camPitch = Math.max(-0.4, Math.min(1.15, state.camPitch + dy * 0.0045 * state.settings.sensitivity));
+        state.lastMouseX = e.clientX;
+        state.lastMouseY = e.clientY;
+    });
+
+    window.addEventListener('mouseup', (e) => {
+        if (state.mode === 'battle' && e.button === 0 && !state.dragMoved) {
+            tryPickSoldierOnClick(e.clientX, e.clientY);
+        }
+        if (e.button === 0) state.mouseLeft = false;
+        if (e.button === 2) state.mouseRight = false;
+        state.isDragging = false;
+    });
+
+    domCanvas.addEventListener('contextmenu', e => e.preventDefault());
+
+    // Dokunmatik Kontroller
+    domCanvas.addEventListener('touchstart', (e) => {
+        if (state.mode !== 'battle') return;
+        const t = e.touches[0];
+        state.isDragging = true;
+        state.lastMouseX = t.clientX;
+        state.lastMouseY = t.clientY;
+        if (state.controlledUnit && state.cameraMode === 'third_person') triggerUnitAttack(state.controlledUnit);
+    }, { passive: true });
+
+    domCanvas.addEventListener('touchmove', (e) => {
+        if (state.mode !== 'battle' || !state.isDragging) return;
+        const t = e.touches[0];
+        state.camYaw -= (t.clientX - state.lastMouseX) * 0.007 * state.settings.sensitivity;
+        state.camPitch = Math.max(-0.4, Math.min(1.15, state.camPitch + (t.clientY - state.lastMouseY) * 0.006 * state.settings.sensitivity));
+        state.lastMouseX = t.clientX;
+        state.lastMouseY = t.clientY;
+    }, { passive: true });
+
+    domCanvas.addEventListener('touchend', () => { state.isDragging = false; });
+
+    window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // -------------------- 14. ANA DÖNGÜ --------------------
+    let prevTime = performance.now();
+    let hudAccumulator = 0;
+
+    function mainLoop() {
+        requestAnimationFrame(mainLoop);
+        const now = performance.now();
+        const dt = Math.min(0.05, (now - prevTime) / 1000);
+        prevTime = now;
+
+        if (state.mode === 'battle') {
+            state.battleTime += dt;
+            if (state.roarBuffTimer > 0) state.roarBuffTimer -= dt;
+
+            updateControlledSoldier(dt);
+            updateAllUnitsAI(dt);
+            updateProjectiles(dt);
+            updateParticles(dt);
+
+            hudAccumulator += dt;
+            if (hudAccumulator >= 0.14) {
+                hudAccumulator = 0;
+                updateHUD();
+            }
+        }
+
+        updateCamera(dt);
+        renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+        mainLoop();
+    };
+    </script>
+</body>
+</html>
+```
